@@ -1,0 +1,14 @@
+node_modules/
+dist/
+*.log
+*.keystore
+*.jks
+*.pass
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/src/main/assets/public/
+android/capacitor-cordova-android-plugins/build/
+test-results/
+.DS_Store

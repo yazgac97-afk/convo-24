@@ -1,0 +1,108 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - id: java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - id: sdk
+        name: Android SDK (preinstalled on GitHub runners)
+        run: |
+          test -d "$ANDROID_HOME" || { echo "::error::No Android SDK on the runner"; exit 1; }
+          echo "sdk.dir=$ANDROID_HOME" > android/local.properties
+
+      - id: web
+        name: Install, unit-test and build the web app
+        run: |
+          set -o pipefail
+          ( npm ci && npm run test:unit && npx vite build && npx cap sync android ) 2>&1 | tee web.log
+
+      - id: sign
+        name: Signing key (repository secrets)
+        env:
+          KS_B64: ${{ secrets.CONVO24_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.CONVO24_STORE_PASSWORD }}
+        run: |
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ]; then
+            echo "$KS_B64" | tr -d ' \r\n' | base64 -d > android/app/convo24.keystore
+            echo "CONVO24_STORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
+            echo "signed=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::CONVO24_KEYSTORE_B64 / CONVO24_STORE_PASSWORD secrets are not set — building a preview APK with a temporary key."
+            echo "signed=0" >> "$GITHUB_OUTPUT"
+          fi
+
+      - id: apk
+        name: Build APK
+        working-directory: android
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          export CONVO24_VERSION_CODE=${{ github.run_number }}
+          export CONVO24_VERSION_NAME=$(node -p "require('../package.json').version")
+          if [ "${{ steps.sign.outputs.signed }}" = "1" ]; then
+            ./gradlew assembleRelease --no-daemon --console=plain 2>&1 | tee ../gradle.log
+            cp app/build/outputs/apk/release/app-release.apk ../Convo24.apk
+          else
+            ./gradlew assembleDebug --no-daemon --console=plain 2>&1 | tee ../gradle.log
+            cp app/build/outputs/apk/debug/app-debug.apk ../Convo24.apk
+          fi
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --verbose --print-certs ../Convo24.apk 2>&1 | tee ../verify.log
+          "$BT/aapt2" dump badging ../Convo24.apk 2>&1 | head -6 | tee -a ../verify.log
+
+      - id: release
+        name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER=$(node -p "require('./package.json').version")
+          if [ "${{ steps.sign.outputs.signed }}" = "1" ]; then
+            TAG="v${VER}-${{ github.run_number }}"
+            cp Convo24.apk "Convo24-${VER}.apk"
+            gh release create "$TAG" Convo24.apk "Convo24-${VER}.apk" --repo "${{ github.repository }}" --latest \
+              --title "Convo 24 ${VER} (build ${{ github.run_number }})" \
+              --notes "Telefonda Convo24.apk dosyasına dokun, indir ve aç. Her sürüm aynı imzayla geldiği için eskisinin üstüne kurulur, verilerin korunur. / On the phone: tap Convo24.apk, download, open. Every build has the same signature, so it installs over the previous one and keeps your data."
+          else
+            TAG="preview-${{ github.run_number }}"
+            gh release create "$TAG" Convo24.apk --repo "${{ github.repository }}" --prerelease \
+              --title "Convo 24 ${VER} preview (build ${{ github.run_number }})" \
+              --notes "Önizleme: geçici anahtarla imzalı. İmza secret'ları eklendikten sonraki sürümler bunun üstüne kurulmaz; önce Ayarlar → Şifreli yedek al, sonra bunu kaldırıp yenisini kur ve yedeği geri yükle. / Preview signed with a temporary key."
+          fi
+          echo "$TAG" > release.txt
+
+      - name: Build report (branch ci-logs)
+        if: always()
+        run: |
+          mkdir -p /tmp/report
+          cp web.log gradle.log verify.log release.txt /tmp/report/ 2>/dev/null || true
+          echo "run=${{ github.run_number }} sha=${{ github.sha }} signed=${{ steps.sign.outputs.signed }} java=${{ steps.java.outcome }} sdk=${{ steps.sdk.outcome }} web=${{ steps.web.outcome }} sign=${{ steps.sign.outcome }} apk=${{ steps.apk.outcome }} release=${{ steps.release.outcome }}" > /tmp/report/status.txt
+          for f in /tmp/report/*.log; do [ -f "$f" ] && tail -n 400 "$f" > "$f.tail" && mv "$f.tail" "$f"; done
+          cd /tmp/report
+          git init -q -b ci-logs && git config user.name ci && git config user.email ci@localhost
+          git add -A && git commit -qm "build ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-logs || true

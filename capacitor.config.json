@@ -1,0 +1,7 @@
+{
+  "appId": "com.eray.convo24",
+  "appName": "Convo 24",
+  "webDir": "dist",
+  "android": { "allowMixedContent": true, "backgroundColor": "#000000" },
+  "plugins": { "CapacitorHttp": { "enabled": false } }
+}

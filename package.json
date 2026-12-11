@@ -1,0 +1,26 @@
+{
+  "name": "convo-24",
+  "version": "1.0.0",
+  "description": "Convo 24 — adaptive AI persona & social intelligence engine",
+  "author": "Eray Yazgaç",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "node tests/unit.mjs && node tests/e2e.mjs",
+    "android:sync": "vite build && npx cap sync android",
+    "test:unit": "node tests/unit.mjs"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^8.6.2",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/cli": "^8.6.2",
+    "@capacitor/core": "^8.6.2",
+    "@fontsource/roboto": "^5.3.1",
+    "@fontsource/roboto-condensed": "^5.3.1",
+    "pdfjs-dist": "^6.5.438",
+    "ts-fsrs": "^5.4.2",
+    "vite": "^8.3.8"
+  }
+}
