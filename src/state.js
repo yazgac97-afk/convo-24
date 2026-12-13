@@ -8,7 +8,7 @@ export const TRAITS = [
 ];
 
 export const DEFAULT_SETTINGS = {
-  uiLang: 'en',
+  uiLang: (typeof navigator !== 'undefined' && navigator.language?.startsWith('tr')) ? 'tr' : 'en',
   genLang: 'auto',
   theme: 'dark',
   mode: 'ADVANCED',

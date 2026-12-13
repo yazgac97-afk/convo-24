@@ -42,17 +42,16 @@ jobs:
           ( npm ci && npm run test:unit && npx vite build && npx cap sync android ) 2>&1 | tee web.log
 
       - id: sign
-        name: Signing key (repository secrets)
+        name: Signing key (encrypted keystore in the repo + one password secret)
         env:
-          KS_B64: ${{ secrets.CONVO24_KEYSTORE_B64 }}
           KS_PASS: ${{ secrets.CONVO24_STORE_PASSWORD }}
         run: |
-          if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ]; then
-            echo "$KS_B64" | tr -d ' \r\n' | base64 -d > android/app/convo24.keystore
+          if [ -n "$KS_PASS" ] && openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in android/app/convo24.keystore.enc -out android/app/convo24.keystore -pass env:KS_PASS; then
             echo "CONVO24_STORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
             echo "signed=1" >> "$GITHUB_OUTPUT"
           else
-            echo "::warning::CONVO24_KEYSTORE_B64 / CONVO24_STORE_PASSWORD secrets are not set — building a preview APK with a temporary key."
+            rm -f android/app/convo24.keystore
+            echo "::warning::CONVO24_STORE_PASSWORD secret missing or wrong — building a preview APK with a temporary key."
             echo "signed=0" >> "$GITHUB_OUTPUT"
           fi
 

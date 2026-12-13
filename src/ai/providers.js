@@ -276,6 +276,6 @@ export function explain(e, t) {
   if (e?.code === 'rate') return t('err_rate');
   if (e?.code === 'notfound') return t('err_notfound') + ' — ' + m;
   if (e?.code === 'network') return t('err_network');
-  if (e?.code === 'aborted') return t('err_aborted');
+  if (e?.code === 'aborted' || e?.name === 'AbortError') return t('err_aborted');
   return m;
 }

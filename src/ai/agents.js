@@ -1,7 +1,8 @@
 // Multi-agent orchestration. FAST = one quick call; ADVANCED = retrieval + one deep call;
 // DEEP = Context → (Alternatives ‖ Wit) → (Social ‖ Naturalness ‖ Language) → Final Editor.
 import { chat, chatJSON } from './providers.js';
-import { SYS, CATEGORIES, LENGTHS, ULTRA_HUMAN, langRule, personaBlock, twinBlock } from './prompts.js';
+import { SYS, CATEGORIES, LENGTHS, ULTRA_HUMAN, langRule, explainRule, personaBlock, twinBlock } from './prompts.js';
+const XL = () => '\n' + explainRule(app.settings.uiLang);
 import { app, messages, memoriesOf, TRAITS, persist, setTrait, addMemory } from '../state.js';
 import { retrieveMessages, retrieveMemories } from '../retrieval.js';
 import { Anonymizer } from '../parse.js';
@@ -80,6 +81,7 @@ Lengths to use (spread across replies): ${lengths.map((l) => LENGTHS[l]).join(';
 ${langRule(lang)}
 ${ultra ? ULTRA_HUMAN : ''}
 ${extra ? 'Extra instruction from the user: ' + extra : ''}
+${explainRule(app.settings.uiLang)}
 Every reply must be a different approach. No two replies may share an opening word.`;
 }
 
@@ -90,6 +92,7 @@ Every reply must be a different approach. No two replies may share an opening wo
 export async function generateResponses(opts) {
   const { persona: p, incoming, mode = 'ADVANCED' } = opts;
   const stage = opts.onStage || (() => {});
+  const J = (o) => chatJSON({ ...o, signal: opts.signal });
   const an = anonymizerFor(p);
   const budget = BUDGET[mode];
   stage('memory', 'run');
@@ -101,13 +104,13 @@ export async function generateResponses(opts) {
 
   if (mode === 'FAST') {
     stage('alternatives', 'run');
-    const r = await chatJSON({ task: 'quick', system: SYS.alternatives + '\n\n' + personaBlock(ctx) + twinBlock(twin), messages: [{ role: 'user', content: userMsg }], maxTokens: maxTok, temperature: 0.9 });
+    const r = await J({ task: 'quick', system: SYS.alternatives + '\n\n' + personaBlock(ctx) + twinBlock(twin), messages: [{ role: 'user', content: userMsg }], maxTokens: maxTok, temperature: 0.9 });
     stage('alternatives', 'done'); stage('editor', 'skip');
     return finish(r, an);
   }
   if (mode === 'ADVANCED') {
     stage('alternatives', 'run');
-    const r = await chatJSON({
+    const r = await J({
       task: 'deep',
       system: SYS.alternatives + '\n\n' + personaBlock(ctx) + twinBlock(twin) +
         '\n\nBefore answering, silently check each reply for robotic phrasing, clichés, forced humour, over-explaining and boundary issues, and fix them. Do not output that check.',
@@ -118,29 +121,29 @@ export async function generateResponses(opts) {
   }
   // DEEP
   stage('context', 'run');
-  const brief = await chatJSON({ task: 'quick', system: SYS.context + '\n\n' + personaBlock(ctx), messages: [{ role: 'user', content: userMsg }], maxTokens: 1200 });
+  const brief = await J({ task: 'quick', system: SYS.context + XL() + '\n\n' + personaBlock(ctx), messages: [{ role: 'user', content: userMsg }], maxTokens: 1200 });
   stage('context', 'done', brief);
   const briefText = 'SITUATION BRIEF from the Context Agent:\n' + JSON.stringify(brief);
   stage('alternatives', 'run'); stage('wit', 'run');
   const witCats = (opts.categories.length ? opts.categories : Object.keys(CATEGORIES)).filter((c) => ['witty', 'british', 'irony', 'unexpected', 'curious', 'flirt'].includes(c));
   const nWit = Math.max(2, Math.ceil(opts.count / 2));
   const [alt, wit] = await Promise.all([
-    chatJSON({ task: 'deep', system: SYS.alternatives + '\n\n' + personaBlock(ctx) + twinBlock(twin), messages: [{ role: 'user', content: briefText + '\n\n' + userMsg }], maxTokens: maxTok, temperature: 0.95 })
+    J({ task: 'deep', system: SYS.alternatives + '\n\n' + personaBlock(ctx) + twinBlock(twin), messages: [{ role: 'user', content: briefText + '\n\n' + userMsg }], maxTokens: maxTok, temperature: 0.95 })
       .finally(() => stage('alternatives', 'done')),
-    chatJSON({ task: 'deep', system: SYS.wit + '\n\n' + personaBlock(ctx) + twinBlock(twin), messages: [{ role: 'user', content: briefText + '\n\n' + userMsg.replace(/Produce \d+ replies[\s\S]*?\./, `Produce ${nWit} humorous replies. Use categories: ${(witCats.length ? witCats : ['witty', 'british', 'irony']).join(', ')}.`) }], maxTokens: Math.min(5000, 600 + nWit * 260), temperature: 1 })
+    J({ task: 'deep', system: SYS.wit + '\n\n' + personaBlock(ctx) + twinBlock(twin), messages: [{ role: 'user', content: briefText + '\n\n' + userMsg.replace(/Produce \d+ replies[\s\S]*?\./, `Produce ${nWit} humorous replies. Use categories: ${(witCats.length ? witCats : ['witty', 'british', 'irony']).join(', ')}.`) }], maxTokens: Math.min(5000, 600 + nWit * 260), temperature: 1 })
       .catch(() => ({ responses: [] })).finally(() => stage('wit', 'done')),
   ]);
   const cands = [...(alt.responses || []), ...(wit.responses || [])].map((r, i) => ({ i, ...r }));
   const candText = 'INCOMING: ' + A(an, incoming) + '\n\nCANDIDATES:\n' + cands.map((c) => `#${c.i} [${c.category}/${c.length}] ${c.text}`).join('\n');
   stage('social', 'run'); stage('natural', 'run'); stage('language', 'run');
   const [soc, nat, lng] = await Promise.all([
-    chatJSON({ task: 'quick', system: SYS.social + '\n\n' + personaBlock(ctx), messages: [{ role: 'user', content: candText }], maxTokens: 2500 }).catch(() => ({ reviews: [] })).finally(() => stage('social', 'done')),
-    chatJSON({ task: 'quick', system: SYS.natural, messages: [{ role: 'user', content: candText }], maxTokens: 2500 }).catch(() => ({ reviews: [] })).finally(() => stage('natural', 'done')),
-    chatJSON({ task: 'quick', system: SYS.language + '\n' + langRule(opts.lang), messages: [{ role: 'user', content: candText }], maxTokens: 2500 }).catch(() => ({ reviews: [] })).finally(() => stage('language', 'done')),
+    J({ task: 'quick', system: SYS.social + XL() + '\n\n' + personaBlock(ctx), messages: [{ role: 'user', content: candText }], maxTokens: 2500 }).catch(() => ({ reviews: [] })).finally(() => stage('social', 'done')),
+    J({ task: 'quick', system: SYS.natural + XL(), messages: [{ role: 'user', content: candText }], maxTokens: 2500 }).catch(() => ({ reviews: [] })).finally(() => stage('natural', 'done')),
+    J({ task: 'quick', system: SYS.language + XL() + '\n' + langRule(opts.lang), messages: [{ role: 'user', content: candText }], maxTokens: 2500 }).catch(() => ({ reviews: [] })).finally(() => stage('language', 'done')),
   ]);
   stage('editor', 'run');
-  const final = await chatJSON({
-    task: 'deep', system: SYS.editor + twinBlock(twin),
+  const final = await J({
+    task: 'deep', system: SYS.editor + XL() + twinBlock(twin),
     messages: [{ role: 'user', content: `${briefText}\n\n${candText}\n\nSOCIAL REVIEW: ${JSON.stringify(soc)}\n\nNATURALNESS REVIEW: ${JSON.stringify(nat)}\n\nLANGUAGE REVIEW: ${JSON.stringify(lng)}\n\n${requestSpec(opts)}` }],
     maxTokens: maxTok,
   });
@@ -183,7 +186,7 @@ export async function learnPersona(p, onProgress = () => {}) {
     const existing = Object.fromEntries(TRAITS.filter((k) => p.traits[k]).map((k) => [k, { value: p.traits[k].value, kind: p.traits[k].kind }]));
     const material = batches[b].map((m) => fmtMsg(m, p)).join('\n');
     const r = await chatJSON({
-      task: 'persona', system: SYS.learn,
+      task: 'persona', system: SYS.learn + XL(),
       messages: [{ role: 'user', content: A(an, `PERSONA: ${p.name}\nEXISTING MODEL: ${JSON.stringify(existing)}\nEXISTING SUMMARY: ${p.summary || '(none)'}\n\nNEW MATERIAL ("me" is the user, "them" is ${p.name}):\n${material}`) }],
       maxTokens: 4000,
     });
@@ -226,7 +229,7 @@ export async function simulateTurn(p, sim, onText, signal) {
   if (!msgs.length || msgs[0].role !== 'user') msgs.unshift({ role: 'user', content: '(The chat starts. Send the first message.)' });
   let shown = '';
   const text = await chat({
-    task: 'persona', system: SYS.simulate(ctx, sim.scenario ? A(an, sim.scenario) : ''), messages: msgs, maxTokens: 600, temperature: 0.95, signal,
+    task: 'persona', system: SYS.simulate(ctx, sim.scenario ? A(an, sim.scenario) : '', sim.difficulty), messages: msgs, maxTokens: 600, temperature: 0.95, signal,
     onText: onText ? (_, full) => { shown = an ? an.deanon(full) : full; onText(shown); } : undefined,
   });
   return an ? an.deanon(text) : text;
@@ -237,7 +240,7 @@ export async function branches(p, path, types, lang) {
   const ctx = await personaContext(p, path.map((x) => x.text).join(' '), BUDGET.ADVANCED, an);
   const conv = path.map((x) => `${x.speaker}: ${x.text}`).join('\n');
   const r = await chatJSON({
-    task: 'persona', system: SYS.branches + '\n\n' + personaBlock(ctx) + '\n' + langRule(lang),
+    task: 'persona', system: SYS.branches + XL() + '\n\n' + personaBlock(ctx) + '\n' + langRule(lang),
     messages: [{ role: 'user', content: A(an, `CONVERSATION PATH:\n${conv}\n\nWrite one reply from "them" for each branch type: ${types.join(', ')}.`) }],
     maxTokens: 2500, temperature: 0.95,
   });
@@ -259,13 +262,13 @@ export async function coach(p, path, myReply) {
 export async function twinProfile() {
   const s = app.twin.samples.slice(0, 120);
   const lines = s.map((x) => x.kind === 'rejected' ? `REJECTED: ${x.text}` : x.original ? `EDITED: ${x.original} → ${x.text}` : `${x.kind.toUpperCase()}: ${x.text}`).join('\n');
-  const r = await chatJSON({ task: 'deep', system: SYS.twinProfile, messages: [{ role: 'user', content: `Configured styles: ${app.twin.styles.join(', ')}\n\n${lines}` }], maxTokens: 1500 });
+  const r = await chatJSON({ task: 'deep', system: SYS.twinProfile + XL(), messages: [{ role: 'user', content: `Configured styles: ${app.twin.styles.join(', ')}\n\n${lines}` }], maxTokens: 1500 });
   app.twin.profile = r; app.twin.profileAt = Date.now(); persist('twin');
   return r;
 }
 
 export async function twinRewrite(draft, lang) {
-  return chatJSON({ task: 'deep', system: SYS.twinRewrite + twinBlock(twinText()) + '\n' + langRule(lang), messages: [{ role: 'user', content: 'DRAFT:\n' + draft }], maxTokens: 1200 });
+  return chatJSON({ task: 'deep', system: SYS.twinRewrite + XL() + twinBlock(twinText()) + '\n' + langRule(lang), messages: [{ role: 'user', content: 'DRAFT:\n' + draft }], maxTokens: 1200 });
 }
 
 export async function ocrScreenshots(images) {
@@ -287,5 +290,5 @@ export async function grade(card, exercise, answer, extra = '') {
 }
 
 export async function makeExercise(card, kind) {
-  return chatJSON({ task: 'memo', system: SYS.exercise, messages: [{ role: 'user', content: `Kind: ${kind}\nOriginal line: ${card.front}\nOriginal scenario: ${card.scenario || '-'}\nLanguage of the line: ${/[çğışöüÇĞİŞÖÜ]/.test(card.front) ? 'Turkish' : 'as the line'}` }], maxTokens: 500, temperature: 1 });
+  return chatJSON({ task: 'memo', system: SYS.exercise + XL(), messages: [{ role: 'user', content: `Kind: ${kind}\nOriginal line: ${card.front}\nOriginal scenario: ${card.scenario || '-'}\nLanguage of the line: ${/[çğışöüÇĞİŞÖÜ]/.test(card.front) ? 'Turkish' : 'as the line'}` }], maxTokens: 500, temperature: 1 });
 }

@@ -3,8 +3,10 @@ import { h, clear, modal, toast, promptBox } from './util.js';
 import { t, setLang } from './i18n.js';
 import * as store from './store.js';
 import { app, loadAll, persist, activePersona, setActive, newPersona } from './state.js';
-import { openCopilot } from './views/copilot.js';
+import { openCopilot, resetCopilot } from './views/copilot.js';
 import { App as CapApp } from '@capacitor/app';
+import { listenForShares, b64ToFile } from './native.js';
+import { respondState } from './views/respond.js';
 
 import * as home from './views/home.js';
 import * as personas from './views/personas.js';
@@ -65,9 +67,11 @@ function shell() {
   const modeSeg = h('div.mode', ['FAST', 'ADVANCED', 'DEEP'].map((m) =>
     h('button' + (app.settings.mode === m ? '.on' : ''), { title: t('mode_' + m.toLowerCase() + '_d'), onclick: () => { app.settings.mode = m; persist('settings'); shell(); render(); } }, m === 'ADVANCED' ? 'ADV' : m)));
 
+  const langSeg = h('div.mode.lang', ['tr', 'en'].map((l) =>
+    h('button' + (app.settings.uiLang === l ? '.on' : ''), { title: l === 'tr' ? 'Türkçe' : 'English', onclick: () => setUiLang(l) }, l.toUpperCase())));
   const top = h('header.top',
     h('div.brand', { onclick: () => ui.go('home') }, h('b', 'CONVO'), h('span', '24')),
-    sel, modeSeg);
+    sel, modeSeg, langSeg);
 
   const rail = h('nav.rail', Object.entries(ROUTES).map(([k, r]) =>
     h('a' + (ui.route === k ? '.on' : ''), { href: '#/' + k }, h('i', r.icon), h('span', t('nav_' + k)))));
@@ -114,11 +118,55 @@ async function lockScreen() {
   setTimeout(() => inp.focus(), 50);
 }
 
+export function setUiLang(l) {
+  if (app.settings.uiLang === l) return;
+  app.settings.uiLang = l; persist('settings'); applyPrefs(); resetCopilot(); render();
+}
+ui.setUiLang = setUiLang;
+
+function welcome() {
+  const root = document.getElementById('app'); clear(root);
+  const pick = (l) => { app.settings.uiLang = l; applyPrefs(); welcome2(); };
+  root.append(h('div.lock.welcome',
+    h('div.brand.big', h('b', 'CONVO'), h('span', '24')),
+    h('p', 'Dil seçin · Choose your language'),
+    h('button.btn.pri.big', { onclick: () => pick('tr') }, 'Türkçe'),
+    h('button.btn.big', { onclick: () => pick('en') }, 'English'),
+    h('p.small.muted', 'Değiştirmek için üst çubuktaki TR / EN · Switch any time with TR / EN in the top bar')));
+}
+function welcome2() {
+  const root = document.getElementById('app'); clear(root);
+  const done = (hash) => { app.settings.welcomed = true; app.settings.onboarded = true; persist('settings'); location.hash = hash; render(); };
+  root.append(h('div.lock.welcome',
+    h('div.brand.big', h('b', 'CONVO'), h('span', '24')),
+    h('h2', t('welcome_title')),
+    h('ol.welcome-steps', h('li', t('welcome_s1')), h('li', t('welcome_s2')), h('li', t('welcome_s3')), h('li', t('welcome_s4'))),
+    h('p.small.muted', t('welcome_privacy')),
+    h('button.btn.pri.big', { onclick: () => done('#/settings') }, t('welcome_go_key')),
+    h('button.btn.big', { onclick: () => done('#/home') }, t('welcome_skip'))));
+}
+
+/** Something was shared to Convo 24 from another app. */
+function onShared({ text, images }) {
+  if (images?.length) {
+    ui.sharedImages = images.map(b64ToFile);
+    toast(t('shared_images', { n: images.length }));
+    ui.go('personas', { tab: 'learn' });
+    return;
+  }
+  if (text) {
+    respondState.incoming = text.trim(); respondState.results = null; respondState.analysis = null;
+    toast(t('shared_text'));
+    ui.go('respond');
+  }
+}
+
 async function start() {
   await loadAll();
   applyPrefs();
   window.addEventListener('hashchange', render);
-  if (!app.settings.onboarded) { app.settings.onboarded = true; persist('settings'); if (!location.hash) location.hash = '#/home'; }
+  listenForShares(onShared);
+  if (!app.settings.welcomed && !app.personas.length) return welcome();
   render();
 }
 

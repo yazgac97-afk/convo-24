@@ -108,6 +108,13 @@ function learnTab(body, p, ui, redraw) {
     h('div.learnbar', h('div', h('b', t('learning')), ' ', msgsCountEl, p.lastLearnedAt ? h('small.muted', ' · ' + t('last_learned') + ' ' + fmtDate(p.lastLearnedAt)) : null),
       h('button.btn.pri', { onclick: (e) => runLearn(e.target, p, stage, redraw) }, '⟳ ' + t('learn_now'))),
     importsList(p, redraw));
+  if (ui.sharedImages?.length) {
+    const files = ui.sharedImages;
+    const go = () => { ui.sharedImages = null; screenshots(stage, p, files, redraw); };
+    if (p.consent) go();
+    else clear(stage).append(h('div.box', h('p', t('shared_images', { n: files.length })), h('p.small.muted', t('consent_needed')),
+      h('button.btn.pri', { onclick: () => { p.consent = true; consent.checked = true; persist('personas'); go(); } }, t('consent_and_read'))));
+  }
 }
 
 function importsList(p, redraw) {

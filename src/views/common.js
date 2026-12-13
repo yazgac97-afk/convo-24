@@ -1,7 +1,8 @@
 // Components shared across modules.
 import { h, copyText, toast, modal } from '../util.js';
 import { t } from '../i18n.js';
-import { app, markGen, persist, activePersona } from '../state.js';
+import { app, markGen, persist, activePersona, addMessages } from '../state.js';
+import { shareText } from '../native.js';
 import { explain } from '../ai/providers.js';
 import { newCard } from './train.js';
 
@@ -30,11 +31,20 @@ export function responseCard(r, gen, ui, opts = {}) {
       r.length ? h('span.tag.dim', t('len_' + r.length)) : null,
       r.approach ? h('span.rc-ap', r.approach) : null),
     textEl,
+    r.text_alt ? h('div.rc-alt', h('span.tag.dim', r.text && /[çğışöüÇĞİŞÖÜ]/.test(r.text) ? 'EN' : 'TR'), h('span.alt-t', r.text_alt), h('button.ib', { title: t('copy'), onclick: (e) => { e.stopPropagation(); copyText(r.text_alt); } }, '⧉')) : null,
     (r.why || r.technique) ? h('div.rc-why', r.why ? h('span', r.why) : null, r.technique ? h('span.tech', '◇ ' + r.technique) : null) : null);
   let editing = null;
   const currentText = () => (editing ? editing.value : textEl.textContent);
   const acts = h('div.rc-act',
+    h('button.ib.send', { title: t('send'), onclick: () => shareText(currentText()) }, '➤ ' + t('send')),
     h('button.ib', { title: t('copy'), onclick: () => copyText(currentText()) }, '⧉ ' + t('copy')),
+    opts.incoming && activePersona() ? h('button.ib', { title: t('i_sent_d'), onclick: async () => {
+      const p = activePersona(); const txt = currentText(); const now = Date.now();
+      await addMessages(p.id, [{ ts: now - 1000, sender: 'them', text: opts.incoming.trim(), source: 'respond', seq: 0 }, { ts: now, sender: 'me', text: txt, source: 'respond', seq: 1 }]);
+      if (gen) markGen(gen.id, txt !== r.text ? 'edited' : 'saved', txt !== r.text ? txt : undefined);
+      card.classList.add('saved'); toast(t('i_sent_done'));
+    } }, '✓ ' + t('i_sent')) : null,
+    opts.onMore ? h('button.ib', { title: t('more_like'), onclick: () => opts.onMore(r, currentText(), card) }, '↻ ' + t('more_like')) : null,
     h('button.ib', { title: t('save'), onclick: () => {
       const txt = currentText();
       if (editing) { textEl.textContent = txt; editing.replaceWith(textEl); editing = null; }
@@ -83,9 +93,9 @@ export function pipeline(mode) {
 
 export function badge(kind) { return h('span.badge.' + kind, t(kind)); }
 
-export function langSel(value, onChange) {
+export function langSel(value, onChange, opts) {
   return h('select.inp.sm', { onchange: (e) => onChange(e.target.value) },
-    ['auto', 'tr', 'en'].map((l) => h('option', { value: l, selected: value === l }, t('lang_' + l))));
+    (opts?.noBoth ? ['auto', 'tr', 'en'] : ['auto', 'tr', 'en', 'both']).map((l) => h('option', { value: l, selected: value === l }, t('lang_' + l))));
 }
 
 export function rememberSettings() { persist('settings'); }

@@ -9,6 +9,12 @@ export function t(key, vars) {
 }
 
 const EN = {
+  welcome_title: 'Welcome to Convo 24', welcome_s1: 'Add your AI key (Anthropic, OpenAI, Gemini or a local model).', welcome_s2: 'Create a persona for the person you talk to.', welcome_s3: 'Share or paste your chats — the app learns how they communicate.', welcome_s4: 'Get replies, practise in simulations, and train lines until they are yours.',
+  welcome_privacy: 'Everything stays encrypted on this phone. Nothing is read without you sharing it.', welcome_go_key: 'Add my AI key', welcome_skip: 'Look around first',
+  lang_both: 'TR + EN (both)', send: 'Send', send_via: 'Send with…', paste: 'Paste', paste_failed: 'Could not read the clipboard', i_sent: 'I sent this', i_sent_d: 'Log this exchange to the persona\'s history', i_sent_done: 'Added to the conversation history', more_like: 'More like this', stop: 'Stop', recent: 'Recent',
+  shared_images: '{n} screenshot(s) received', shared_text: 'Shared message received — ready to answer', consent_and_read: 'Confirm and read the screenshots',
+  difficulty: 'Difficulty', difficulty_d: 'Easy = receptive. Realistic = an ordinary day. Hard = busy, guarded, makes you earn it.', diff_easy: 'Easy', diff_realistic: 'Realistic', diff_hard: 'Hard',
+  streak_days: 'day streak', today_goal: 'Today: {n} / {g} drills', train_now: 'Train {n} due', pick_up: 'Pick up where you left off', daily_goal: 'Daily drill goal',
   ok: 'OK', cancel: 'Cancel', delete: 'Delete', save: 'Save', edit: 'Edit', copy: 'Copy', copied: 'Copied', add: 'Add', new: 'New', use: 'Use', clear: 'Clear', start: 'Start', import: 'Import', export: 'Export', search: 'Search…', test: 'Test', more: 'More', name: 'Name', notes: 'Notes', kind: 'Kind', day: 'Day', task: 'Task', avg: 'Avg', track: 'Track', line: 'Line', is: 'Is',
   me: 'Me', them: 'Them', persona: 'Persona', no_persona: 'No persona', new_persona: 'New persona', copilot: 'Copilot', open_settings: 'Open settings',
   nav_home: 'Desk', nav_respond: 'Respond', nav_simulate: 'Simulate', nav_branches: 'Branches', nav_train: 'Train', nav_personas: 'Personas', nav_twin: 'My Twin', nav_settings: 'Settings',
@@ -106,6 +112,12 @@ const EN = {
 };
 
 const TR = {
+  welcome_title: 'Convo 24\'e hoş geldin', welcome_s1: 'Yapay zekâ anahtarını ekle (Anthropic, OpenAI, Gemini ya da yerel model).', welcome_s2: 'Konuştuğun kişi için bir kişi profili oluştur.', welcome_s3: 'Sohbetlerini paylaş ya da yapıştır — uygulama onun nasıl konuştuğunu öğrenir.', welcome_s4: 'Yanıt al, simülasyonda pratik yap, cümleler senin olana kadar çalış.',
+  welcome_privacy: 'Her şey bu telefonda şifreli kalır. Sen paylaşmadıkça hiçbir şey okunmaz.', welcome_go_key: 'Anahtarımı ekle', welcome_skip: 'Önce bir bakayım',
+  lang_both: 'TR + EN (ikisi)', send: 'Gönder', send_via: 'Şununla gönder…', paste: 'Yapıştır', paste_failed: 'Pano okunamadı', i_sent: 'Bunu gönderdim', i_sent_d: 'Bu yazışmayı kişinin geçmişine ekle', i_sent_done: 'Sohbet geçmişine eklendi', more_like: 'Bunun gibi', stop: 'Durdur', recent: 'Son gelenler',
+  shared_images: '{n} ekran görüntüsü alındı', shared_text: 'Paylaşılan mesaj geldi — yanıtlamaya hazır', consent_and_read: 'Onayla ve ekran görüntülerini oku',
+  difficulty: 'Zorluk', difficulty_d: 'Kolay = açık ve hoşgörülü. Gerçekçi = sıradan bir gün. Zor = meşgul, mesafeli, emek ister.', diff_easy: 'Kolay', diff_realistic: 'Gerçekçi', diff_hard: 'Zor',
+  streak_days: 'günlük seri', today_goal: 'Bugün: {n} / {g} alıştırma', train_now: '{n} kartı çalış', pick_up: 'Kaldığın yerden devam et', daily_goal: 'Günlük alıştırma hedefi',
   ok: 'Tamam', cancel: 'Vazgeç', delete: 'Sil', save: 'Kaydet', edit: 'Düzenle', copy: 'Kopyala', copied: 'Kopyalandı', add: 'Ekle', new: 'Yeni', use: 'Kullan', clear: 'Temizle', start: 'Başlat', import: 'İçe aktar', export: 'Dışa aktar', search: 'Ara…', test: 'Dene', more: 'Diğer', name: 'İsim', notes: 'Notlar', kind: 'Tür', day: 'Gün', task: 'Görev', avg: 'Ort.', track: 'Kulvar', line: 'Cümle', is: 'Kim',
   me: 'Ben', them: 'Karşı taraf', persona: 'Kişi', no_persona: 'Kişi yok', new_persona: 'Yeni kişi', copilot: 'Yardımcı', open_settings: 'Ayarları aç',
   nav_home: 'Masa', nav_respond: 'Yanıtla', nav_simulate: 'Simülasyon', nav_branches: 'Dallar', nav_train: 'Antrenman', nav_personas: 'Kişiler', nav_twin: 'İkizim', nav_settings: 'Ayarlar',

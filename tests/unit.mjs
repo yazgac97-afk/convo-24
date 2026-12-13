@@ -97,7 +97,7 @@ test('i18n: every key used in the code exists in EN and TR', () => {
     conf_: ['low', 'medium', 'high'], ctype_: ['sentence', 'technique', 'framework', 'opener'],
     dq_: ['recall', 'cloze', 'alternatives', 'timed', 'explain', 'adapt', 'paraphrase', 'speak', 'continue'],
     dr_: ['mixed', 'recall', 'cloze', 'alternatives', 'timed', 'explain', 'adapt', 'paraphrase', 'speak', 'continue'],
-    fmt_: ['whatsapp', 'json', 'labeled'], lang_: ['auto', 'tr', 'en', 'mixed'], len_: ['short', 'medium', 'long', 'xl'],
+    fmt_: ['whatsapp', 'json', 'labeled'], lang_: ['auto', 'tr', 'en', 'mixed', 'both'], diff_: ['easy', 'realistic', 'hard'], len_: ['short', 'medium', 'long', 'xl'],
     mk_: ['fact', 'topic', 'joke', 'preference', 'boundary', 'observation'], mode_: ['fast_d', 'advanced_d', 'deep_d'],
     nav_: ['home', 'respond', 'simulate', 'branches', 'train', 'personas', 'twin', 'settings'], ptab_: ['profile', 'learn', 'memory', 'history', 'edit'],
     r_: ['again', 'hard', 'good', 'easy'], sk_: ['saved', 'edited', 'rejected', 'written'], src_: ['paste', 'txt', 'shots', 'manual', 'obs'],

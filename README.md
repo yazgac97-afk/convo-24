@@ -1,6 +1,6 @@
 # Convo 24
 
-Adaptive AI persona & social-intelligence engine for Android (Galaxy Z Fold cover and unfolded screens), in the Trading Technologies Autospreader look. Turkish and English throughout.
+Adaptive AI persona & social-intelligence engine for Android (Galaxy Z Fold cover and unfolded screens), in the Trading Technologies Autospreader look. Turkish and English throughout: switch with **TR / EN** in the top bar; replies can come in Turkish, English or **both** side by side, and all explanations follow the app language.
 
 ## Telefona kurmak / Install
 Repo sayfasında **Releases** → en üstteki sürüm → `Convo24.apk` dosyasına dokun, indir, aç. Her sürüm aynı imzayla geldiği için eskisinin üstüne kurulur; verilerin korunur.
@@ -20,6 +20,7 @@ Open **Releases**, tap `Convo24.apk` on the newest release, download and open it
 | **Branches** | Interactive tree: for each reply, 8 plausible branches (enthusiastic, playful, intellectual, neutral, unexpected, brief, misunderstanding, disinterest). Answer each yourself and get coaching. |
 | **My Twin** | Learns your style from saved / rejected / edited replies and your own messages; configurable style; on-device habit statistics; **Write Like Me, But Better**. |
 | **Train** | FSRS spaced repetition (ts-fsrs) with 9 drills: recall, reconstruct, alternatives, timed 3–15 s, explain the technique, adapt to a new place, paraphrase, say it aloud, keep the conversation going. Semantic AI grading (offline estimate if no model), adaptive difficulty, retention and improvisation tracked separately. |
+| **Phone integration** | Share a message or screenshots from WhatsApp/Instagram/gallery straight into Convo 24 (Android share sheet); **Send** a reply back out to WhatsApp; paste from clipboard; *I sent this* logs the exchange to the persona's history. |
 | **Copilot** | On every screen; knows the module, persona, focused text and scenario. 12 one-tap commands, including flashcard, branch simulation and challenge scenarios. |
 
 **Processing modes** — FAST (one quick call) · ADVANCED (memory retrieval + context + alternatives) · DEEP (Context → Alternatives ‖ Wit → Social ‖ Naturalness ‖ Language critics → Final Editor).
@@ -33,12 +34,11 @@ Open **Releases**, tap `Convo24.apk` on the newest release, download and open it
 - Encrypted backup export / restore; delete any memory, message, import, persona — or everything.
 
 ## Build
-GitHub Actions (`.github/workflows/apk.yml`) builds and publishes a release on every push to `main`. The signing key lives in repository secrets so updates install over each other:
+GitHub Actions (`.github/workflows/apk.yml`) builds and publishes a release on every push to `main`. The signing keystore is committed **encrypted** (`android/app/convo24.keystore.enc`, AES-256); the only secret is its password:
 
-- `CONVO24_KEYSTORE_B64` — the keystore, base64
-- `CONVO24_STORE_PASSWORD` — its password
+- `CONVO24_STORE_PASSWORD` — Settings → Secrets and variables → Actions → New repository secret
 
-Without those secrets the workflow still publishes a *preview* APK signed with a temporary key. Each run writes its logs to the `ci-logs` branch.
+With that secret every build has the same signature, so updates install over each other. Without it the workflow publishes a *preview* APK signed with a temporary key. Each run writes its logs to the `ci-logs` branch.
 
 Local: `npm ci && npm test` (unit + end-to-end), `npm run android:sync`, then build in Android Studio.
 

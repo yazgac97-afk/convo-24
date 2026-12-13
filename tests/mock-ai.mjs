@@ -10,7 +10,8 @@ function payloadFor(system, user) {
   const count = +(user.match(/Produce (\d+) (?:humorous )?replies/) || [])[1] || 4;
   const cats = ['witty', 'british', 'confident', 'curious', 'effortless', 'warm', 'irony', 'direct', 'unexpected', 'philosophical', 'minimal', 'flirt', 'intellectual'];
   const lens = ['short', 'medium', 'long', 'xl'];
-  const resp = (n, tag) => ({ responses: Array.from({ length: n }, (_, i) => ({ category: cats[i % cats.length], length: lens[i % 2], text: `${tag} ${i + 1}: [PERSON_A], that depends on the coffee`, approach: 'light tease', why: 'Keeps it playful and gives her an easy way in.', technique: 'callback + understatement' })) });
+  const bi = user.includes('BILINGUAL');
+  const resp = (n, tag) => ({ responses: Array.from({ length: n }, (_, i) => ({ category: cats[i % cats.length], length: lens[i % 2], text: bi ? `${tag} ${i + 1}: [PERSON_A], kahveye bağlı` : `${tag} ${i + 1}: [PERSON_A], that depends on the coffee`, ...(bi ? { text_alt: `${tag} ${i + 1}: depends on the coffee, [PERSON_A]` } : {}), approach: 'light tease', why: 'Keeps it playful and gives her an easy way in.', technique: 'callback + understatement' })) });
   if (s.includes('Context Agent')) return { situation: 'Casual weekend planning', incoming_tone: 'playful', invites: [{ text: 'a light suggestion', uncertainty: 'medium', evidence: 'haha' }], callbacks: ['coffee'], avoid: ['over-explaining'], register: 'casual', language: 'en' };
   if (s.includes('Alternative Response Agent')) return resp(count, 'ALT');
   if (s.includes('Wit Agent')) return resp(count, 'WIT');

@@ -21,7 +21,7 @@ export async function render(main, ui) {
   const side = h('section.panel.list-panel',
     h('div.panel-h', t('sessions'), h('button.btn.sm', { onclick: () => startDialog(p, ui) }, '+ ' + t('new'))),
     h('div.plist', sims.length ? sims.map((s) => h('a.pitem' + (sim && s.id === sim.id ? '.on' : ''), { onclick: () => { ui.params.sim = s.id; ui.refresh(); } },
-      h('div', h('b', s.title || t('session')), h('small.muted', `${s.turns.length} · ${s.scenario ? s.scenario.slice(0, 40) : t('free_chat')}`)))) : h('p.muted.pad', t('no_sessions'))));
+      h('div', h('b', s.title || t('session')), h('small.muted', `${s.turns.length} · ${t('diff_' + (s.difficulty || 'realistic'))} · ${s.scenario ? s.scenario.slice(0, 40) : t('free_chat')}`)))) : h('p.muted.pad', t('no_sessions'))));
   const chatBox = h('section.panel.chat-panel');
   main.append(h('div.split.list-detail', side, chatBox));
   if (!sim) { chatBox.append(h('div.empty', h('p', t('sim_intro')), h('button.btn.pri', { onclick: () => startDialog(p, ui) }, '◌ ' + t('start_sim')))); return; }
@@ -36,13 +36,15 @@ function newSim(p, scenario = '') {
 async function startDialog(p, ui) {
   const ta = h('textarea.inp', { rows: 3, placeholder: t('scenario_ph2') });
   const who = h('select.inp.sm', h('option', { value: 'me' }, t('i_start')), h('option', { value: 'them' }, t('they_start', { n: p.name })));
+  const diff = h('select.inp.sm', ['easy', 'realistic', 'hard'].map((d) => h('option', { value: d, selected: d === 'realistic' }, t('diff_' + d))));
   const presets = h('div.chips', PRESETS.map((k) => h('button.chip', { type: 'button', onclick: () => { ta.value = t(k); } }, t(k + '_l'))));
-  const ok = await modal(t('new_sim'), h('div.form', h('div.lbl', t('scenario')), presets, ta, h('label.fld', h('span', t('who_starts')), who), h('p.small.muted', t('sim_disclaimer'))),
+  const ok = await modal(t('new_sim'), h('div.form', h('div.lbl', t('scenario')), presets, ta, h('label.fld', h('span', t('who_starts')), who), h('label.fld', h('span', t('difficulty')), diff), h('p.small.muted', t('difficulty_d')), h('p.small.muted', t('sim_disclaimer'))),
     [{ label: t('cancel'), value: false }, { label: t('start_sim'), value: true, primary: true }]);
   if (!ok) return;
   const s = newSim(p, ta.value.trim());
   s.title = ta.value.trim() ? ta.value.trim().slice(0, 32) : t('free_chat');
   s.themStarts = who.value === 'them';
+  s.difficulty = diff.value;
   persist('sims');
   ui.params.sim = s.id; ui.refresh();
 }

@@ -16,6 +16,27 @@ export async function render(main, ui) {
         h('button.btn.pri.grow', { onclick: () => { if (quick.value.trim()) { respondState.incoming = quick.value.trim(); respondState.results = null; ui.go('respond'); } } }, '↩ ' + t('generate_replies')),
         h('button.btn', { onclick: () => { if (quick.value.trim()) ui.scenario = { opener: quick.value.trim() }; ui.go('simulate'); } }, '◌ ' + t('nav_simulate'))))));
 
+  // daily rhythm: streak + today's training goal
+  const goal = app.settings.dailyGoal || 10;
+  const dayStr = (ts) => new Date(ts).toISOString().slice(0, 10);
+  const days = new Set(app.reviews.map((r) => dayStr(r.at)));
+  const today = dayStr(Date.now());
+  let streak = 0; const d = new Date();
+  if (!days.has(today)) d.setDate(d.getDate() - 1);
+  while (days.has(d.toISOString().slice(0, 10))) { streak++; d.setDate(d.getDate() - 1); }
+  const doneToday = app.reviews.filter((r) => dayStr(r.at) === today).length;
+  main.append(h('section.panel.today', h('div.panel-b.today-b',
+    h('div.stat', h('b', String(streak)), h('small', t('streak_days'))),
+    h('div.goal', h('div.small', t('today_goal', { n: doneToday, g: goal })), h('div.goalbar', h('i', { style: { width: Math.min(100, doneToday / goal * 100) + '%' } }))),
+    h('a.btn' + (st.due ? '.pri' : ''), { href: '#/train' }, '◎ ' + (st.due ? t('train_now', { n: st.due }) : t('nav_train'))))));
+
+  const lastSim = app.sims.filter((x) => !p || x.personaId === p.id).sort((a, b) => b.updatedAt - a.updatedAt)[0];
+  const recent = []; const seen = new Set();
+  for (const g of app.gens) { const k = (g.incoming || '').trim(); if (k && !seen.has(k)) { seen.add(k); recent.push(k); } if (recent.length >= 4) break; }
+  if (lastSim || recent.length) main.append(h('section.panel', h('div.panel-h', t('pick_up')), h('div.panel-b',
+    lastSim ? h('a.rline.link-row', { href: '#/simulate?sim=' + lastSim.id }, h('b', '◌ ' + (lastSim.title || t('session'))), h('small.muted', ' · ' + (lastSim.turns.slice(-1)[0]?.text || '').slice(0, 60))) : null,
+    recent.map((x) => h('a.rline.link-row', { onclick: () => { respondState.incoming = x; respondState.results = null; ui.go('respond'); } }, '↩ ', x.length > 80 ? x.slice(0, 80) + '…' : x)))));
+
   const grid = h('div.tiles');
   main.append(grid);
   grid.append(

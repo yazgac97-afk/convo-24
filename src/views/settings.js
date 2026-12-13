@@ -59,7 +59,8 @@ export async function render(main, ui) {
   // --- training
   const tmin = h('input.inp.sm', { type: 'number', min: 2, max: 30, value: st.timed?.min ?? 3, onchange: (e) => { st.timed.min = +e.target.value; persist('settings'); } });
   const tmax = h('input.inp.sm', { type: 'number', min: 3, max: 60, value: st.timed?.max ?? 15, onchange: (e) => { st.timed.max = +e.target.value; persist('settings'); } });
-  col2.append(panel(t('training'), row(t('timed_window'), h('span.row', tmin, '–', tmax, ' s'))));
+  const goal = h('input.inp.sm', { type: 'number', min: 1, max: 200, value: st.dailyGoal ?? 10, onchange: (e) => { st.dailyGoal = Math.max(1, +e.target.value || 10); persist('settings'); } });
+  col2.append(panel(t('training'), row(t('timed_window'), h('span.row', tmin, '–', tmax, ' s')), row(t('daily_goal'), goal)));
 
   // --- usage
   const u = app.usage;

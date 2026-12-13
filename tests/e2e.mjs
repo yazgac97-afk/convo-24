@@ -46,9 +46,19 @@ const modalOk = async (label) => { await page.locator('.modal-f button', { hasTe
 const waitNoSpin = (scope = page, ms = 8000) => scope.locator('.spin').first().waitFor({ state: 'detached', timeout: ms }).catch(() => {});
 
 await page.goto('http://127.0.0.1:4173/');
-await page.waitForSelector('.top');
+
+await check('First run: language choice + welcome steps', async () => {
+  await page.locator('.welcome button', { hasText: 'Türkçe' }).waitFor();
+  await shot('00-welcome-lang');
+  await page.locator('.welcome button', { hasText: 'English' }).click();
+  await page.locator('.welcome h2', { hasText: 'Welcome to Convo 24' }).waitFor();
+  await shot('00-welcome-steps');
+  await page.locator('.welcome button', { hasText: 'Look around first' }).click();
+  await page.waitForSelector('.top');
+});
 
 await check('Desk renders with onboarding checklist (cover screen)', async () => {
+  await go('home');
   assert.ok(await page.locator('.checklist .chk').count() >= 5);
   assert.ok(await page.locator('nav.bottom').isVisible());
   assert.ok(!(await page.locator('nav.rail').isVisible()));
@@ -110,6 +120,13 @@ await check('Themes: dark, light, hybrid, OLED + Turkish UI', async () => {
   await shot('03-settings-tr');
   await page.locator('.set-row', { hasText: 'Uygulama dili' }).locator('button', { hasText: 'English' }).click();
   await page.waitForTimeout(200);
+});
+
+await check('Top-bar TR / EN switch translates the whole UI', async () => {
+  await page.locator('.mode.lang button', { hasText: 'TR' }).click();
+  await page.locator('nav.bottom', { hasText: 'Antrenman' }).waitFor();
+  await page.locator('.mode.lang button', { hasText: 'EN' }).click();
+  await page.locator('nav.bottom', { hasText: 'Train' }).waitFor();
 });
 
 await check('Persona: create from the top bar', async () => {
@@ -231,6 +248,34 @@ for (const mode of ['FAST', 'ADV', 'DEEP']) {
   });
 }
 
+await check('Bilingual replies (TR + EN) and explanations in the app language', async () => {
+  await page.locator('.mode button', { hasText: 'ADV' }).click();
+  await go('respond');
+  await page.locator('label.fld', { hasText: 'Reply language' }).locator('select').selectOption('both');
+  await btn('Generate').click();
+  await page.locator('.rc .rc-alt').first().waitFor({ timeout: 15000 });
+  assert.ok((await page.locator('.rc-text').first().textContent()).includes('kahveye'));
+  assert.ok((await page.locator('.rc-alt .alt-t').first().textContent()).includes('depends on the coffee, Ayşe'));
+  await shot('08b-bilingual');
+  await page.locator('.mode.lang button', { hasText: 'TR' }).click(); await page.waitForTimeout(200);
+  await page.locator('button.gen-btn').click();
+  await page.locator('.rc').first().waitFor({ timeout: 15000 });
+  const sys = JSON.parse(mockLog.filter((x) => x.path === '/v1/messages').pop().body);
+  assert.ok(JSON.stringify(sys).includes('in natural Turkish'), 'explanations requested in Turkish');
+  await page.locator('.mode.lang button', { hasText: 'EN' }).click(); await page.waitForTimeout(200);
+  await page.locator('label.fld', { hasText: 'Reply language' }).locator('select').selectOption('auto');
+  await btn('Generate').click();
+  await page.locator('.rc').first().waitFor({ timeout: 15000 });
+});
+
+await check('Reply card: I sent this → history, More like this → 3 variants', async () => {
+  await page.locator('.rc').first().locator('button', { hasText: 'I sent this' }).click();
+  await page.locator('.toast', { hasText: 'conversation history' }).waitFor();
+  const n = await page.locator('.rc').count();
+  await page.locator('.rc').first().locator('button', { hasText: 'More like this' }).click();
+  await page.waitForFunction((k) => document.querySelectorAll('.rc').length === k + 3, n, { timeout: 15000 });
+});
+
 await check('Reply feedback: save, edit+save, reject, flashcard, branch', async () => {
   const cards = page.locator('.rc');
   await cards.nth(0).locator('button', { hasText: 'Save' }).click();
@@ -289,6 +334,20 @@ await check('Simulation: send, streamed in-character reply, coach, suggestions',
   await page.locator('.composer textarea').fill('bye');
   await page.locator('.composer button.btn.pri').click();
   await page.locator('.sim-note', { hasText: 'ended' }).waitFor({ timeout: 10000 });
+});
+
+await check('Simulation difficulty is chosen and sent to the model', async () => {
+  await go('simulate');
+  await page.locator('.list-panel .panel-h button').click();
+  await page.locator('.modal label.fld', { hasText: 'Difficulty' }).locator('select').selectOption('hard');
+  await modalOk('Start simulation');
+  await page.locator('.composer textarea').fill('hey');
+  await page.locator('.composer button.btn.pri').click();
+  await page.waitForFunction(() => document.querySelectorAll('.chatlog .bub.them:not(.typing)').length >= 1, null, { timeout: 10000 });
+  await page.waitForTimeout(300);
+  const g = mockLog.filter((x) => x.provider === 'gemini').pop();
+  if (!g.body.includes('PRACTICE LEVEL — HARD')) console.log('DBG', g.path, g.body.slice(0, 300), (g.body.match(/PRACTICE LEVEL[^.]*/) || [])[0]);
+  assert.ok(g.body.includes('PRACTICE LEVEL — HARD'));
 });
 
 await check('Branching simulator: 8 branch types, explore, respond, coaching', async () => {

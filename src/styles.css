@@ -357,3 +357,33 @@ body.has-focus .fab { box-shadow: 0 0 0 3px var(--ac), var(--shadow); }
 .toast { background: var(--pan); border: 1px solid var(--ac); color: var(--ink); padding: 8px 14px; font-size: 13px; box-shadow: var(--shadow); max-width: 90vw; transition: opacity .3s; }
 .toast.warn { border-color: var(--warn); } .toast.err { border-color: var(--ask); } .toast.out { opacity: 0; }
 .lock { display: flex; flex-direction: column; gap: 12px; align-items: center; justify-content: center; height: 100%; max-width: 320px; margin: 0 auto; padding: 20px; grid-row: 1 / -1; }
+
+/* v1.1 */
+.mode.lang { margin-left: 4px; }
+@media (max-width: 420px) { .mode button { padding: 5px 6px; } .persona-sel { max-width: 130px; } .brand b, .brand span { font-size: 14px; } }
+.welcome { gap: 14px; max-width: 420px; text-align: center; }
+.welcome h2 { margin: 6px 0 0; }
+.welcome-steps { text-align: left; margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.btn.big { width: 100%; padding: 13px; font-size: 15px; }
+.rc-alt { display: flex; gap: 6px; align-items: flex-start; margin: -2px 0 6px; padding: 6px 8px; background: var(--cell); border-left: 2px solid var(--bid); font-size: 14.5px; }
+.rc-alt .alt-t { flex: 1; white-space: pre-wrap; }
+.ib.send { color: var(--ac); font-weight: 500; }
+.inc-tools { margin: 4px 0; } .inc-tools .recent { margin-left: auto; max-width: 55%; }
+.more-box { border-left: 3px solid var(--ac); }
+.btn.pri.danger { background: var(--ask); border-color: var(--ask); color: #fff; }
+.today-b { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.today-b .stat { min-width: 84px; }
+.today-b .goal { flex: 1; min-width: 140px; }
+.goalbar { height: 6px; background: var(--cell); border: 1px solid var(--line); margin-top: 4px; }
+.goalbar i { display: block; height: 100%; background: var(--ac); }
+.link-row { display: block; color: var(--ink); cursor: pointer; }
+#app, .main { overflow-x: hidden; }
+.top { min-width: 0; gap: 6px; }
+@media (max-width: 480px) {
+  .top { padding: 6px 8px; }
+  .brand b { display: none; }
+  .brand span { font-size: 17px; border: 1.5px solid var(--ac); padding: 0 4px; border-radius: 2px; }
+  .persona-sel { max-width: none; padding: 6px 4px; }
+  .mode button { padding: 5px 5px; font-size: 10.5px; letter-spacing: .04em; }
+  .mode.lang { margin-left: 2px; }
+}

@@ -2,6 +2,7 @@
 import { h, clear, chips, seg, toast, spinner } from '../util.js';
 import { t } from '../i18n.js';
 import { app, activePersona, logGen, persist, addMessages } from '../state.js';
+import { pasteText } from '../native.js';
 import { generateResponses, analyze } from '../ai/agents.js';
 import { responseCard, errBox, needPersona, CAT_KEYS, pipeline, langSel } from './common.js';
 
@@ -29,6 +30,10 @@ export async function render(main, ui) {
     h('div.panel-h', t('incoming')),
     h('div.panel-b',
       inc,
+      h('div.row.small.inc-tools',
+        h('button.ib', { onclick: async () => { const v = await pasteText(); if (v) { inc.value = S.incoming = v; inc.focus(); } } }, '⎘ ' + t('paste')),
+        h('button.ib', { onclick: () => { inc.value = S.incoming = ''; S.results = null; inc.focus(); } }, '✕ ' + t('clear')),
+        recentSel(inc)),
       h('details.thread', S.thread ? { open: true } : {}, h('summary', t('thread_ctx')), thr),
       h('div.lbl', t('categories'), h('button.link', { onclick: () => { S.cats = S.cats.length === CAT_KEYS.length ? [] : [...CAT_KEYS]; render2(); } }, t('all_none'))),
       h('div#cats'),
@@ -40,7 +45,7 @@ export async function render(main, ui) {
       h('label.switch', h('input', { type: 'checkbox', checked: S.ultra, onchange: (e) => { S.ultra = e.target.checked; } }), h('span', t('ultra_human')), h('small.muted', t('ultra_human_d'))),
       h('input.inp', { placeholder: t('extra_ph'), value: S.extra, oninput: (e) => { S.extra = e.target.value; } }),
       h('div.row.btns',
-        h('button.btn.pri.grow', { onclick: () => runGen(ui) }, '↩ ' + t('generate')),
+        h('button.btn.pri.grow.gen-btn', { onclick: () => (S.ctrl ? S.ctrl.abort() : runGen(ui)) }, S.ctrl ? '■ ' + t('stop') : '↩ ' + t('generate')),
         h('button.btn', { onclick: () => runAnalysis(ui) }, '⌕ ' + t('analyze')),
         h('select.inp.sm', { title: t('analysis_depth'), onchange: (e) => { S.depth = e.target.value; } }, ['short', 'medium', 'long', 'xl'].map((d) => h('option', { value: d, selected: S.depth === d }, t('len_' + d))))),
       p ? h('div.row.small', h('button.link', { onclick: async () => { if (!S.incoming.trim()) return; const n = await addMessages(p.id, [{ ts: Date.now(), sender: 'them', text: S.incoming.trim(), source: 'manual', seq: 0 }]); toast(n ? t('logged_incoming') : t('already_logged')); } }, '+ ' + t('log_incoming'))) : null));
@@ -65,7 +70,7 @@ function drawReplies(box, ui) {
   if (S.results.loading) { box.append(spinner(t('thinking'))); return; }
   if (S.results.notes) box.append(h('div.note', S.results.notes));
   const list = h('div.rc-list');
-  S.results.items.forEach(({ r, gen }) => list.append(responseCard(r, gen, ui, { incoming: S.results.incoming })));
+  S.results.items.forEach(({ r, gen }) => list.append(responseCard(r, gen, ui, { incoming: S.results.incoming, onMore: (a, b, c) => moreLike(ui, a, b, c) })));
   box.append(list);
   if (S.results.brief) {
     const b = S.results.brief;
@@ -79,16 +84,48 @@ async function runGen(ui) {
   const mode = app.settings.mode;
   const pipe = pipeline(mode);
   S.results = { loading: true, pipe, mode };
+  S.ctrl = new AbortController(); setGenBtn();
   S.tab = 'replies'; S._showTab?.(); drawReplies(S._repl, ui);
   try {
     const res = await generateResponses({
       persona: p, incoming: S.incoming, thread: S.thread, categories: S.cats, count: S.count, lengths: S.lengths,
-      lang: S.lang, ultra: S.ultra, extra: S.extra, mode, onStage: (s, st) => pipe.set(s, st),
+      lang: S.lang, ultra: S.ultra, extra: S.extra, mode, onStage: (s, st) => pipe.set(s, st), signal: S.ctrl.signal,
     });
     const items = res.responses.map((r) => ({ r, gen: logGen({ personaId: p?.id, incoming: S.incoming, text: r.text, category: r.category, length: r.length, mode }) }));
     S.results = { items, notes: res.notes, brief: res.brief, pipe, mode, incoming: S.incoming };
   } catch (e) { S.results = { error: e, pipe, mode }; }
+  S.ctrl = null; setGenBtn();
   drawReplies(S._repl, ui);
+}
+
+function setGenBtn() {
+  const b = document.querySelector('.gen-btn'); if (!b) return;
+  b.textContent = S.ctrl ? '■ ' + t('stop') : '↩ ' + t('generate');
+  b.classList.toggle('danger', !!S.ctrl);
+}
+
+function recentSel(inc) {
+  const seen = new Set(); const items = [];
+  for (const g of app.gens) { const k = (g.incoming || '').trim(); if (k && !seen.has(k)) { seen.add(k); items.push(k); } if (items.length >= 15) break; }
+  if (!items.length) return null;
+  return h('select.inp.sm.recent', { onchange: (e) => { if (e.target.value) { inc.value = S.incoming = e.target.value; e.target.value = ''; } } },
+    h('option', { value: '' }, '⟲ ' + t('recent')), items.map((x) => h('option', { value: x }, x.length > 60 ? x.slice(0, 60) + '…' : x)));
+}
+
+async function moreLike(ui, r, text, card) {
+  const p = activePersona();
+  const box = h('div.more-box'); card.after(box);
+  box.append(spinner(t('thinking')));
+  try {
+    const res = await generateResponses({ persona: p, incoming: S.results.incoming, thread: S.thread, categories: [r.category].filter(Boolean), count: 3, lengths: [r.length || 'short'], lang: S.lang, ultra: S.ultra,
+      extra: `Three fresh variations of this reply's move, each worded differently: "${text}"`, mode: app.settings.mode === 'DEEP' ? 'ADVANCED' : app.settings.mode });
+    clear(box);
+    for (const x of res.responses) {
+      const gen = logGen({ personaId: p?.id, incoming: S.results.incoming, text: x.text, category: x.category, length: x.length, mode: 'more' });
+      S.results.items.push({ r: x, gen });
+      box.append(responseCard(x, gen, ui, { incoming: S.results.incoming, onMore: (a, b, c) => moreLike(ui, a, b, c) }));
+    }
+  } catch (e) { clear(box).append(errBox(e)); }
 }
 
 async function runAnalysis() {

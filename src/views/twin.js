@@ -74,7 +74,7 @@ export async function render(main, ui) {
   right.append(h('div.panel-h', t('write_like_me')), h('div.panel-b',
     h('p.small.muted', t('wlm_intro')), inp,
     h('div.row.btns',
-      langSel(S.lang, (v) => { S.lang = v; }),
+      langSel(S.lang, (v) => { S.lang = v; }, { noBoth: true }),
       voiceAvailable() ? h('button.ib', { onclick: async () => { try { const s = await listen(S.lang); if (s) { inp.value = S.draft = (inp.value ? inp.value + ' ' : '') + s; } } catch { toast(t('voice_unavailable'), 'warn'); } } }, '🎙') : null,
       h('button.btn.pri.grow', { onclick: async () => {
         if (!S.draft.trim()) return;

@@ -1,6 +1,6 @@
 {
   "name": "convo-24",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Convo 24 — adaptive AI persona & social intelligence engine",
   "author": "Eray Yazgaç",
   "private": true,
@@ -16,7 +16,9 @@
     "@capacitor/android": "^8.6.2",
     "@capacitor/app": "^8.1.2",
     "@capacitor/cli": "^8.6.2",
+    "@capacitor/clipboard": "^8.0.1",
     "@capacitor/core": "^8.6.2",
+    "@capacitor/share": "^8.0.3",
     "@fontsource/roboto": "^5.3.1",
     "@fontsource/roboto-condensed": "^5.3.1",
     "pdfjs-dist": "^6.5.438",

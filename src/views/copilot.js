@@ -99,7 +99,7 @@ function build(ui) {
     msgs.push({ role: 'user', content: A(prompt) });
     try {
       const text = await chat({
-        task: oneShot ? 'quick' : 'deep', system: SYS.copilot(A(contextText(ui))), messages: msgs, maxTokens: 1500,
+        task: oneShot ? 'quick' : 'deep', system: SYS.copilot(A(contextText(ui)), app.settings.uiLang), messages: msgs, maxTokens: 1500,
         onText: (_, full) => { a.textContent = an ? an.deanon(full) : full; out.scrollTop = out.scrollHeight; },
       });
       const final = an ? an.deanon(text) : text;
