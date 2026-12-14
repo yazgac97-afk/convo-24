@@ -39,7 +39,7 @@ android {
     }
     buildTypes {
         release {
-            signingConfig (file('convo24.keystore').exists() && System.getenv('CONVO24_STORE_PASSWORD')) ? signingConfigs.release : signingConfigs.stable
+            signingConfig = (file('convo24.keystore').exists() && System.getenv('CONVO24_STORE_PASSWORD')) ? signingConfigs.release : signingConfigs.stable
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
