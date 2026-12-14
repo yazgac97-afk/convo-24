@@ -34,11 +34,7 @@ Open **Releases**, tap `Convo24.apk` on the newest release, download and open it
 - Encrypted backup export / restore; delete any memory, message, import, persona — or everything.
 
 ## Build
-GitHub Actions (`.github/workflows/apk.yml`) builds and publishes a release on every push to `main`. The signing keystore is committed **encrypted** (`android/app/convo24.keystore.enc`, AES-256); the only secret is its password:
-
-- `CONVO24_STORE_PASSWORD` — Settings → Secrets and variables → Actions → New repository secret
-
-With that secret every build has the same signature, so updates install over each other. Without it the workflow publishes a *preview* APK signed with a temporary key. Each run writes its logs to the `ci-logs` branch.
+GitHub Actions (`.github/workflows/apk.yml`) builds and publishes a release on every push to `main`. Every APK is signed with the same fixed key (`android/app/stable-debug.keystore`, standard Android debug password), so each new version installs over the previous one and keeps your data. Optional: add a `CONVO24_STORE_PASSWORD` secret to sign with the encrypted private key instead. Each run writes its logs to the `ci-logs` branch.
 
 Local: `npm ci && npm test` (unit + end-to-end), `npm run android:sync`, then build in Android Studio.
 

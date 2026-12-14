@@ -51,7 +51,7 @@ jobs:
             echo "signed=1" >> "$GITHUB_OUTPUT"
           else
             rm -f android/app/convo24.keystore
-            echo "::warning::CONVO24_STORE_PASSWORD secret missing or wrong — building a preview APK with a temporary key."
+            echo "No signing secret: using the fixed key in the repo (still installs over earlier builds)."
             echo "signed=0" >> "$GITHUB_OUTPUT"
           fi
 
@@ -63,13 +63,8 @@ jobs:
           chmod +x gradlew
           export CONVO24_VERSION_CODE=${{ github.run_number }}
           export CONVO24_VERSION_NAME=$(node -p "require('../package.json').version")
-          if [ "${{ steps.sign.outputs.signed }}" = "1" ]; then
-            ./gradlew assembleRelease --no-daemon --console=plain 2>&1 | tee ../gradle.log
-            cp app/build/outputs/apk/release/app-release.apk ../Convo24.apk
-          else
-            ./gradlew assembleDebug --no-daemon --console=plain 2>&1 | tee ../gradle.log
-            cp app/build/outputs/apk/debug/app-debug.apk ../Convo24.apk
-          fi
+          ./gradlew assembleRelease --no-daemon --console=plain 2>&1 | tee ../gradle.log
+          cp app/build/outputs/apk/release/app-release.apk ../Convo24.apk
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$BT/apksigner" verify --verbose --print-certs ../Convo24.apk 2>&1 | tee ../verify.log
           "$BT/aapt2" dump badging ../Convo24.apk 2>&1 | head -6 | tee -a ../verify.log
@@ -80,18 +75,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           VER=$(node -p "require('./package.json').version")
-          if [ "${{ steps.sign.outputs.signed }}" = "1" ]; then
-            TAG="v${VER}-${{ github.run_number }}"
-            cp Convo24.apk "Convo24-${VER}.apk"
-            gh release create "$TAG" Convo24.apk "Convo24-${VER}.apk" --repo "${{ github.repository }}" --latest \
-              --title "Convo 24 ${VER} (build ${{ github.run_number }})" \
-              --notes "Telefonda Convo24.apk dosyasına dokun, indir ve aç. Her sürüm aynı imzayla geldiği için eskisinin üstüne kurulur, verilerin korunur. / On the phone: tap Convo24.apk, download, open. Every build has the same signature, so it installs over the previous one and keeps your data."
-          else
-            TAG="preview-${{ github.run_number }}"
-            gh release create "$TAG" Convo24.apk --repo "${{ github.repository }}" --prerelease \
-              --title "Convo 24 ${VER} preview (build ${{ github.run_number }})" \
-              --notes "Önizleme: geçici anahtarla imzalı. İmza secret'ları eklendikten sonraki sürümler bunun üstüne kurulmaz; önce Ayarlar → Şifreli yedek al, sonra bunu kaldırıp yenisini kur ve yedeği geri yükle. / Preview signed with a temporary key."
-          fi
+          TAG="v${VER}-${{ github.run_number }}"
+          cp Convo24.apk "Convo24-${VER}.apk"
+          gh release create "$TAG" Convo24.apk "Convo24-${VER}.apk" --repo "${{ github.repository }}" --latest \
+            --title "Convo 24 ${VER} (build ${{ github.run_number }})" \
+            --notes "Telefonda Convo24.apk dosyasına dokun, indir ve aç. Her sürüm aynı imzayla geldiği için eskisinin üstüne kurulur, verilerin korunur. / Tap Convo24.apk, download, open. Same signature every build, so updates install over the previous one and keep your data."
           echo "$TAG" > release.txt
 
       - name: Build report (branch ci-logs)
