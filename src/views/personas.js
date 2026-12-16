@@ -131,7 +131,7 @@ async function runLearn(btn, p, stage, redraw) {
   try {
     const r = await learnPersona(p, (i, n) => { stage.querySelector('.spin').lastChild.textContent = `${t('learning_run')} ${i}/${n}`; });
     toast(r.batches ? t('learn_done', r) : t('learn_nothing'));
-    redraw();
+    window.__ui ? window.__ui.refresh() : redraw();
   } catch (e) { clear(stage).append(errBox(e)); btn.disabled = false; }
 }
 
@@ -209,7 +209,7 @@ async function screenshots(stage, p, files, redraw) {
     const rows = h('div.ocr-rows');
     const draw = () => clear(rows).append(msgs.map((m, i) => h('div.ocr-row',
       h('select.inp.sm', { onchange: (e) => { m.who = e.target.value; } }, ['me', 'them'].map((x) => h('option', { value: x, selected: (m.who || sideMap[m.side] || 'them') === x }, t('who_' + x)))),
-      h('textarea.inp', { rows: 1, oninput: (e) => { m.text = e.target.value; } }, m.text),
+      h('textarea.inp', { rows: 2, oninput: (e) => { m.text = e.target.value; } }, m.text),
       h('button.ib', { onclick: () => { msgs.splice(i, 1); draw(); } }, '✕'))));
     draw();
     clear(stage).append(h('div.box', h('div.lbl', t('ocr_review')), thumbs, h('p.small.muted', t('ocr_help')), rows,

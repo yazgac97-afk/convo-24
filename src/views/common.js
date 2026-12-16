@@ -31,7 +31,7 @@ export function responseCard(r, gen, ui, opts = {}) {
       r.length ? h('span.tag.dim', t('len_' + r.length)) : null,
       r.approach ? h('span.rc-ap', r.approach) : null),
     textEl,
-    r.text_alt ? h('div.rc-alt', h('span.tag.dim', r.text && /[çğışöüÇĞİŞÖÜ]/.test(r.text) ? 'EN' : 'TR'), h('span.alt-t', r.text_alt), h('button.ib', { title: t('copy'), onclick: (e) => { e.stopPropagation(); copyText(r.text_alt); } }, '⧉')) : null,
+    r.text_alt ? h('div.rc-alt', h('span.tag.dim', 'EN'), h('span.alt-t', r.text_alt), h('button.ib', { title: t('copy'), onclick: (e) => { e.stopPropagation(); copyText(r.text_alt); } }, '⧉')) : null,
     (r.why || r.technique) ? h('div.rc-why', r.why ? h('span', r.why) : null, r.technique ? h('span.tech', '◇ ' + r.technique) : null) : null);
   let editing = null;
   const currentText = () => (editing ? editing.value : textEl.textContent);

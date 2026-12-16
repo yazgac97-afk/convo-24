@@ -75,23 +75,23 @@ function build(ui) {
     if (c === 'flashcard') { if (!f) return toast(t('cp_need_focus'), 'warn'); await addToCards({ front: f, scenario: respondState.incoming || '' }); return; }
     if (c === 'simulate') { if (!f) return toast(t('cp_need_focus'), 'warn'); ui.scenario = { incoming: respondState.incoming && respondState.incoming !== f ? respondState.incoming : '', reply: f }; panel.classList.remove('open'); ui.go('branches'); return; }
     if (c === 'challenge') {
-      const text = await run(PROMPTS.challenge, true);
+      const text = await run(PROMPTS.challenge, true, t('cmd_challenge'));
       if (text) out.append(h('button.btn.pri', { onclick: () => { ui.scenario = { challenge: text.trim() }; panel.classList.remove('open'); ui.go('simulate'); } }, '◌ ' + t('practise_this')));
       return;
     }
     if (!f && c !== 'teach') return toast(t('cp_need_focus'), 'warn');
-    await run(PROMPTS[c] + (f ? `\n\nTEXT:\n"${f}"` : ''));
+    await run(PROMPTS[c] + (f ? `\n\nTEXT:\n"${f}"` : ''), false, t('cmd_' + c));
   }
   async function send(text) {
     if (!text.trim()) return;
     input.value = '';
     await run(text + (focus.value.trim() ? `\n\n(Focused text: "${focus.value.trim()}")` : ''));
   }
-  async function run(prompt, oneShot = false) {
+  async function run(prompt, oneShot = false, label) {
     const p = activePersona();
     const an = anonymizerFor(p);
     const A = (s) => (an ? an.anon(s) : s);
-    const q = h('div.cp-q', prompt.split('\n\n')[0]);
+    const q = h('div.cp-q', label || prompt.split('\n\n')[0]);
     const a = h('div.cp-a');
     out.append(q, a); a.append(spinner(''));
     out.scrollTop = out.scrollHeight;

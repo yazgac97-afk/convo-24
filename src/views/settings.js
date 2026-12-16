@@ -93,7 +93,7 @@ async function providerBox(id, P) {
       h('label.fld', h('span', t('base_url')), base),
       id === 'local' ? h('p.small.muted', t('local_help')) : null,
       h('div.row.btns',
-        h('button.btn.sm.pri', { onclick: async () => { await store.setSecret(id, key.value.trim()); key.value = ''; toast(t('key_stored')); status.textContent = t('key_stored'); } }, t('save_key')),
+        h('button.btn.sm.pri', { onclick: async () => { await store.setSecret(id, key.value.trim()); const ok = !!key.value.trim(); key.value = ''; toast(t('key_stored')); status.textContent = t('key_stored'); const b = key.closest('details').querySelector('summary .badge'); if (b && ok) { b.className = 'badge observed'; b.textContent = t('configured'); } } }, t('save_key')),
         has ? h('button.btn.sm', { onclick: async () => { await store.setSecret(id, ''); toast(t('key_removed')); status.textContent = t('key_removed'); } }, t('remove_key')) : null,
         h('button.btn.sm', { onclick: async () => {
           clear(status).append(spinner(''));

@@ -32,14 +32,18 @@ export function trainStats() {
   return { total: app.cards.length, due: due.length, newCount: app.cards.filter((c) => c.fsrs.state === State.New).length, retention: avg(ret), improv: avg(imp), reviews: app.reviews.length };
 }
 
-export async function render(main, ui) {
-  main.append(h('h1.title', t('nav_train')));
-  const st = trainStats();
-  main.append(h('div.stats.wide',
+function statsBar(st) {
+  return h('div.stats.wide.train-stats',
     h('div.stat', h('b', String(st.due)), h('small', t('due_now'))),
     h('div.stat', h('b', String(st.total)), h('small', t('cards'))),
     h('div.stat', h('b', st.retention == null ? '—' : st.retention + '%'), h('small', t('retention'))),
-    h('div.stat', h('b', st.improv == null ? '—' : st.improv + '%'), h('small', t('improvisation')))));
+    h('div.stat', h('b', st.improv == null ? '—' : st.improv + '%'), h('small', t('improvisation'))));
+}
+
+export async function render(main, ui) {
+  main.append(h('h1.title', t('nav_train')));
+  const st = trainStats();
+  main.append(statsBar(st));
   const body = h('div');
   main.append(h('div.tabs', seg([{ value: 'session', label: t('session') }, { value: 'cards', label: t('cards') }, { value: 'progress', label: t('progress') }], S.tab, (v) => { S.tab = v; draw(); })), body);
   const draw = () => { clear(body); if (S.tab === 'session') sessionView(body, ui); else if (S.tab === 'cards') cardsView(body, ui); else progressView(body); };
@@ -202,6 +206,7 @@ async function reveal(stage, c, drill, answer, ui, { extra = '', skipped = false
     app.reviews.push({ cardId: c.id, at: Date.now(), drill, track, score: finalScore, rating: r, secs: Math.round(elapsed) });
     if (app.reviews.length > 5000) app.reviews.splice(0, app.reviews.length - 5000);
     persist('cards'); persist('reviews');
+    document.querySelector('.stats.train-stats')?.replaceWith(statsBar(trainStats()));
     S.session.results.push({ track, score: finalScore }); S.session.done++;
     next(stage, ui);
   };
