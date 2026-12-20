@@ -4,17 +4,26 @@ import { app, activePersona, memoriesOf } from '../state.js';
 import { getSecret } from '../store.js';
 import { trainStats } from './train.js';
 import { respondState } from './respond.js';
+import { pasteText } from '../native.js';
 
 export async function render(main, ui) {
   const p = activePersona();
   const st = trainStats();
-  const quick = h('textarea.inp.big', { rows: 3, placeholder: t('quick_ph') });
-  main.append(h('h1.title', t('home_title')),
-    h('section.panel.hero', h('div.panel-b',
-      h('div.lbl', t('quick_reply')), quick,
-      h('div.row.btns',
-        h('button.btn.pri.grow', { onclick: () => { if (quick.value.trim()) { respondState.incoming = quick.value.trim(); respondState.results = null; ui.go('respond'); } } }, '↩ ' + t('generate_replies')),
-        h('button.btn', { onclick: () => { if (quick.value.trim()) ui.scenario = { opener: quick.value.trim() }; ui.go('simulate'); } }, '◌ ' + t('nav_simulate'))))));
+  const hide = !!app.settings.hidePreviews;
+  const mask = (x, n = 80) => (hide ? '•••' : x.length > n ? x.slice(0, n) + '…' : x);
+  const quick = h('textarea.inp.big', { rows: 3, placeholder: t('quick_ph'), 'aria-label': t('incoming') });
+  const goRespond = () => { if (!quick.value.trim()) { quick.focus(); return; } respondState.incoming = quick.value.trim(); respondState.results = null; respondState.needConfirm = false; respondState.autoGen = true; ui.go('respond'); };
+  quick.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); goRespond(); } });
+  main.append(h('section.panel.hero', h('div.panel-h', t('incoming')), h('div.panel-b',
+    quick,
+    h('div.row.small.inc-tools',
+      h('button.ib', { onclick: async () => { const v = await pasteText(); if (v) { quick.value = v; quick.focus(); } } }, '⎘ ' + t('paste')),
+      h('span.muted', t('persona') + ': '), h('b', p ? p.name : t('no_persona'))),
+    h('div.row.btns',
+      h('button.btn.pri.grow', { title: 'Ctrl+Enter', onclick: goRespond }, '↩ ' + t('generate_replies')),
+      h('button.btn', { onclick: () => { if (quick.value.trim()) ui.scenario = { opener: quick.value.trim() }; ui.go('simulate'); } }, '◌ ' + t('nav_simulate'))))));
+  // an unfinished reply in progress
+  if (respondState.incoming && !app.settings.hidePreviews) main.append(h('a.rline.link-row.draft-row', { href: '#/respond' }, h('b', '✎ ' + t('last_draft')), h('small.muted', ' · ' + mask(respondState.incoming, 60))));
 
   // daily rhythm: streak + today's training goal
   const goal = app.settings.dailyGoal || 10;
@@ -34,8 +43,8 @@ export async function render(main, ui) {
   const recent = []; const seen = new Set();
   for (const g of app.gens) { const k = (g.incoming || '').trim(); if (k && !seen.has(k)) { seen.add(k); recent.push(k); } if (recent.length >= 4) break; }
   if (lastSim || recent.length) main.append(h('section.panel', h('div.panel-h', t('pick_up')), h('div.panel-b',
-    lastSim ? h('a.rline.link-row', { href: '#/simulate?sim=' + lastSim.id }, h('b', '◌ ' + (lastSim.title || t('session'))), h('small.muted', ' · ' + (lastSim.turns.slice(-1)[0]?.text || '').slice(0, 60))) : null,
-    recent.map((x) => h('a.rline.link-row', { onclick: () => { respondState.incoming = x; respondState.results = null; ui.go('respond'); } }, '↩ ', x.length > 80 ? x.slice(0, 80) + '…' : x)))));
+    lastSim ? h('a.rline.link-row', { href: '#/simulate?sim=' + lastSim.id }, h('b', '◌ ' + (lastSim.title || t('session'))), h('small.muted', ' · ' + mask(lastSim.turns.slice(-1)[0]?.text || '', 60))) : null,
+    recent.map((x) => h('a.rline.link-row', { onclick: () => { respondState.incoming = x; respondState.results = null; ui.go('respond'); } }, '↩ ', mask(x))))));
 
   const grid = h('div.tiles');
   main.append(grid);
@@ -61,7 +70,7 @@ export async function render(main, ui) {
     steps.map(([ok, label, href]) => h('a.chk' + (ok ? '.ok' : ''), { href }, h('i', ok ? '✓' : '○'), label)))));
 
   const saved = app.gens.filter((g) => g.status === 'saved' || g.status === 'edited').slice(0, 5);
-  if (saved.length) main.append(h('section.panel', h('div.panel-h', t('recent_saved')), h('div.panel-b', saved.map((g) => h('div.rline', h('div', g.edited || g.text), h('small.muted', g.incoming ? '↳ ' + g.incoming.slice(0, 60) : ''))))));
+  if (saved.length) main.append(h('section.panel', h('div.panel-h', t('recent_saved')), h('div.panel-b', saved.map((g) => h('div.rline', h('div', mask(g.edited || g.text, 200)), h('small.muted', g.incoming ? '↳ ' + mask(g.incoming, 60) : ''))))));
   main.append(h('p.small.muted.center', t('mode_now', { m: app.settings.mode }), ' · ', t('mode_' + app.settings.mode.toLowerCase() + '_d')));
 }
 

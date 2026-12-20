@@ -57,7 +57,7 @@ function extract(provider, body) {
 const chunks = (s) => s.match(/[\s\S]{1,18}/g) || [''];
 
 /** Test control: artificial latency (ms) for the next responses. */
-export const ctl = { delay: 0 };
+export const ctl = { delay: 0, fail: null }; // fail: 'quota' | 'broken' | 'cut'
 export function start(port = 8787) {
   const srv = http.createServer(async (req, res) => {
     res.setHeader('access-control-allow-origin', '*');
@@ -77,9 +77,12 @@ export function start(port = 8787) {
     if (ctl.delay) await new Promise((r) => setTimeout(r, ctl.delay));
     const body = JSON.parse(raw || '{}');
     if (provider === 'anthropic' && req.headers['x-api-key'] !== 'sk-ant-test') { res.writeHead(401, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ error: { type: 'authentication_error', message: 'invalid x-api-key' } })); }
+    if (ctl.fail === 'quota') { res.writeHead(429, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ error: { type: 'rate_limit_error', message: 'quota exceeded' } })); }
     const { system, user } = extract(provider, body);
     const obj = payloadFor(system, user);
-    const text = obj ? JSON.stringify(obj) : textFor(system, user);
+    let text = obj ? JSON.stringify(obj) : textFor(system, user);
+    if (ctl.fail === 'broken') text = 'Sure! Here are some ideas: {"responses": [ {"text": ';
+    if (ctl.fail === 'cut') { res.writeHead(200, { 'content-type': 'text/event-stream' }); res.write('event: message_start\ndata: {"type":"message_start","message":{"usage":{"input_tokens":5}}}\n\n'); return res.destroy(); }
     const stream = provider === 'gemini' ? url.pathname.includes('streamGenerateContent') : !!body.stream;
     if (!stream) {
       res.writeHead(200, { 'content-type': 'application/json' });

@@ -48,6 +48,7 @@ export async function render(main, ui) {
     h('p.small.muted', t('privacy_intro')),
     h('label.switch', h('input', { type: 'checkbox', checked: st.anonymize, onchange: (e) => { st.anonymize = e.target.checked; persist('settings'); } }), h('span', t('anonymize')), h('small.muted', t('anonymize_d'))),
     h('label.fld', h('span', t('anon_names')), names),
+    h('label.switch', h('input', { type: 'checkbox', checked: !!st.hidePreviews, onchange: (e) => { st.hidePreviews = e.target.checked; persist('settings'); } }), h('span', t('hide_previews')), h('small.muted', t('hide_previews_d'))),
     h('div.lbl', t('encryption')),
     h('p.small', locked ? t('enc_pass_on') : store.isNative() ? t('enc_android') : t('enc_web')),
     h('div.row.btns',
@@ -70,6 +71,8 @@ export async function render(main, ui) {
     h('div.stats', h('div.stat', h('b', fmtK(u.total.in)), h('small', t('tok_in'))), h('div.stat', h('b', fmtK(u.total.out)), h('small', t('tok_out'))), h('div.stat', h('b', String(u.total.calls)), h('small', t('calls')))),
     h('table.tbl', h('tr', h('th', t('day')), h('th', t('tok_in')), h('th', t('tok_out')), h('th', t('calls'))), days.map((d) => h('tr', h('td', d), h('td', fmtK(u.byDay[d].in)), h('td', fmtK(u.byDay[d].out)), h('td', u.byDay[d].calls)))),
     u.byTask ? h('table.tbl', h('tr', h('th', t('task')), h('th', t('tok_in')), h('th', t('tok_out')), h('th', t('calls'))), Object.entries(u.byTask).filter(([k]) => !k.startsWith('_')).map(([k, v]) => h('tr', h('td', t('task_' + k)), h('td', fmtK(v.in)), h('td', fmtK(v.out)), h('td', v.calls)))) : null,
+    u.byModel ? h('table.tbl', h('tr', h('th', t('model')), h('th', t('tok_in')), h('th', t('tok_out')), h('th', t('calls'))), Object.entries(u.byModel).map(([k, v]) => h('tr', h('td', k, v.est ? h('small.muted', ' *') : null), h('td', fmtK(v.in)), h('td', fmtK(v.out)), h('td', v.calls)))) : null,
+    u.byModel && Object.values(u.byModel).some((v) => v.est) ? h('p.small.muted', '* ' + t('usage_est_note')) : null,
     h('button.btn.sm', { onclick: async () => { if (await confirmBox(t('reset_usage'), t('reset_usage_q'))) { app.usage = { byDay: {}, total: { in: 0, out: 0, calls: 0 } }; persist('usage'); ui.refresh(); } } }, t('reset_usage'))));
 
   col2.append(h('p.small.muted.center', 'Convo 24 · v' + (import.meta.env.VITE_APP_VERSION || '1.0.0')));

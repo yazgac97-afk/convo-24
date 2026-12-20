@@ -131,6 +131,10 @@ const EN = {
   cpg_edit: 'Edit', cpg_explain: 'Explain', cpg_practice: 'Practice',
   retry_turn: 'Try this turn again', retry_turn_s: 'retry',
   pause: 'Pause', resume: 'Resume', n_attempts: '{n} tries', no_hint: 'without hints', avg_time: 'avg. answer time',
+  last_draft: 'Continue your reply', hide_previews: 'Hide message previews on the Desk', hide_previews_d: 'Recent messages and drafts show as •••.',
+  usage_est_note: 'Some calls are estimated: the provider did not report token counts. No prices are shown.', model: 'Model',
+  welcome_sample: 'Try with a sample conversation', sample_mode: 'Sample mode', sample_mode_d: 'Synthetic person and chat — no AI calls are made.', sample_clear: 'Clear sample', sample_cleared: 'Sample removed',
+  sample_note: 'Sample replies (fixed, offline). Connect a provider for real ones.', err_sample: 'The sample person works offline only. Connect a provider and pick a real person for live replies.',
 };
 
 const TR = {
@@ -151,7 +155,7 @@ const TR = {
   recent_saved: 'Son kaydedilenler',
   incoming: 'Gelen mesaj', incoming_ph: 'Gelen mesajı yapıştır ya da yaz…', thread_ctx: 'Bu sohbette önceki mesajlar (isteğe bağlı)', thread_ph: 'o: …\nben: …', categories: 'Yaklaşımlar', all_none: 'tümü / hiçbiri', count: 'Alternatif', gen_lang: 'Yanıt dili', lengths: 'Uzunluklar',
   ultra_human: 'Ultra İnsan Modu', ultra_human_d: 'doğal ritim, kendiliğindenlik, gerçek mesajlaşma alışkanlıkları', extra_ph: 'Ek talimat (isteğe bağlı) — ör. "hafif tut, yorucu bir gün geçirmiş"',
-  generate: 'Üret', analyze: 'Analiz et', analysis_depth: 'Analiz derinliği', log_incoming: 'Bu mesajı kişinin geçmişine ekle', logged_incoming: 'Geçmişe eklendi', already_logged: 'Zaten geçmişte var',
+  generate: 'Yanıt üret', analyze: 'Analiz et', analysis_depth: 'Analiz derinliği', log_incoming: 'Bu mesajı kişinin geçmişine ekle', logged_incoming: 'Geçmişe eklendi', already_logged: 'Zaten geçmişte var',
   replies: 'Yanıtlar', analysis: 'Analiz', replies_empty: 'Yanıtlar burada çıkar. Her biri ayrı bir yaklaşım, aynı cümlenin başka hâli değil.', analysis_empty: 'Ne söylendiğini, olası okumaları, temaları, mizah fırsatlarını ve devam konularını görmek için analiz çalıştır — her biri belirsizlik derecesi ve kanıtıyla.',
   respond_no_persona: 'Kişi seçili değil: yanıtlar genel olur. Uygulamanın bağlamı öğrenmesi için bir kişi oluştur.', need_incoming: 'Önce gelen mesajı yapıştır', thinking: 'Düşünüyor…', analyzing: 'Analiz ediliyor…',
   cat_witty: 'Doğal esprili', cat_intellectual: 'Entelektüel', cat_british: 'İngiliz kuru mizahı', cat_flirt: 'Zarif flört', cat_confident: 'Sakin özgüven', cat_curious: 'Oyuncu merak', cat_irony: 'İnce ironi', cat_direct: 'Sevimli dobralık', cat_unexpected: 'Beklenmedik gözlem', cat_philosophical: 'Felsefi', cat_effortless: 'Zahmetsiz', cat_warm: 'Sıcak ve içten', cat_minimal: 'Minimal ve rahat',
@@ -248,6 +252,10 @@ const TR = {
   cpg_edit: 'Düzenle', cpg_explain: 'Açıkla', cpg_practice: 'Pratik',
   retry_turn: 'Bu turu tekrar dene', retry_turn_s: 'tekrar',
   pause: 'Duraklat', resume: 'Devam', n_attempts: '{n} deneme', no_hint: 'ipucusuz', avg_time: 'ort. yanıt süresi',
+  last_draft: 'Yanıtına devam et', hide_previews: 'Masada mesaj önizlemelerini gizle', hide_previews_d: 'Son mesajlar ve taslaklar ••• olarak görünür.',
+  usage_est_note: 'Bazı çağrılar tahmini: sağlayıcı token sayısı bildirmedi. Fiyat gösterilmiyor.', model: 'Model',
+  welcome_sample: 'Örnek konuşmayla dene', sample_mode: 'Örnek mod', sample_mode_d: 'Sentetik kişi ve sohbet — yapay zekâ çağrısı yapılmaz.', sample_clear: 'Örneği temizle', sample_cleared: 'Örnek kaldırıldı',
+  sample_note: 'Örnek yanıtlar (sabit, çevrimdışı). Gerçek yanıtlar için sağlayıcı bağla.', err_sample: 'Örnek kişi yalnızca çevrimdışı çalışır. Canlı yanıtlar için sağlayıcı bağla ve gerçek bir kişi seç.',
 };
 
 const D = { en: EN, tr: TR };

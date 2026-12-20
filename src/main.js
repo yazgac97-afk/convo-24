@@ -6,7 +6,8 @@ import { app, loadAll, persist, activePersona, setActive, newPersona, recentPers
 import { openCopilot, resetCopilot } from './views/copilot.js';
 import { App as CapApp } from '@capacitor/app';
 import { listenForShares, b64ToFile } from './native.js';
-import { receiveShared } from './views/respond.js';
+import { receiveShared, respondState } from './views/respond.js';
+import { isSample, startSample, clearSample, sampleIncoming } from './sample.js';
 
 import * as home from './views/home.js';
 import * as personas from './views/personas.js';
@@ -43,7 +44,7 @@ export const ui = {
 };
 window.__ui = ui;
 // test hook, only on the local test server (never on device: Capacitor serves from https://localhost)
-if (location.hostname === '127.0.0.1') import('./state.js').then((m) => { window.__debug = { app: m.app, messages: m.messages, setActive: m.setActive }; });
+if (location.hostname === '127.0.0.1') import('./state.js').then((m) => { window.__debug = { app: m.app, messages: m.messages, setActive: m.setActive, share: (x) => onShared(x), persist: m.persist }; });
 
 function applyTheme() {
   document.documentElement.dataset.theme = app.settings.theme;
@@ -106,7 +107,9 @@ function shell() {
     : h('a' + (isOn(k) ? '.on' : ''), { href: '#/' + k }, h('i', ROUTES[k].icon), h('span', t('nav_' + k)))), more);
 
   mainEl = h('main.main');
-  root.append(top, h('div.body', rail, mainEl), bottom);
+  const banner = isSample() ? h('div.sample-banner', { role: 'status' }, h('b', t('sample_mode')), h('span', t('sample_mode_d')),
+    h('button.btn.sm', { onclick: async () => { await clearSample(); toast(t('sample_cleared')); shell(); ui.go('home'); } }, t('sample_clear'))) : null;
+  root.append(top, banner, h('div.body', rail, mainEl), bottom);
 }
 
 function openMore() {
@@ -175,6 +178,7 @@ function welcome2() {
     h('ol.welcome-steps', h('li', t('welcome_s1')), h('li', t('welcome_s2')), h('li', t('welcome_s3')), h('li', t('welcome_s4'))),
     h('p.small.muted', t('welcome_privacy')),
     h('button.btn.pri.big', { onclick: () => done('#/settings') }, t('welcome_go_key')),
+    h('button.btn.big', { onclick: async () => { await startSample(); respondState.incoming = sampleIncoming(); done('#/respond'); } }, '▶ ' + t('welcome_sample')),
     h('button.btn.big', { onclick: () => done('#/home') }, t('welcome_skip'))));
 }
 

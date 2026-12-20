@@ -461,3 +461,9 @@ body.has-focus .cp-btn { border-color: var(--ac); box-shadow: 0 0 0 1px var(--ac
 .cp-g { font: 700 11px 'Roboto Condensed', sans-serif; text-transform: uppercase; letter-spacing: .08em; color: var(--mut2); min-width: 64px; }
 
 .tree-fold > summary { cursor: pointer; min-height: 44px; }
+
+.sample-banner { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 6px 10px; background: color-mix(in srgb, var(--warn) 18%, var(--pan2)); border-bottom: 1px solid var(--warn); font-size: 13px; }
+.sample-banner b { color: var(--warn); text-transform: uppercase; letter-spacing: .08em; font-size: 12px; }
+.sample-banner span { flex: 1; min-width: 160px; }
+.draft-row { display: block; margin-bottom: 10px; }
+#app:has(> .sample-banner) { grid-template-rows: auto auto 1fr auto; }

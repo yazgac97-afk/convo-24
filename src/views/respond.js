@@ -6,6 +6,7 @@ import { app, activePersona, logGen, persist, addMessages, recentPersonas, setAc
 import { pasteText } from '../native.js';
 import { generateResponses, analyze, personaContext, BUDGET } from '../ai/agents.js';
 import { responseCard, errBox, CAT_KEYS, pipeline, langSel, addToCards } from './common.js';
+import { sampleReplies } from '../sample.js';
 
 export const PREF_DEFAULTS = { cats: ['effortless', 'witty', 'warm', 'confident', 'curious', 'direct'], count: 3, lengths: ['short', 'medium'], lang: 'auto', ultra: true, hideWhy: false, firstMe: false };
 const INTENTS = ['accept', 'clarify', 'decline', 'continue'];
@@ -47,6 +48,7 @@ export async function render(main, ui) {
   main.append(h('div.split.respond', form, out));
   drawForm(form, ui, P);
   drawOut(out, ui, compact);
+  if (S.autoGen) { S.autoGen = false; runGen(ui); }
   main.onkeydown = (e) => {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) { e.preventDefault(); if (!S.ctrl) runGen(ui); }
   };
@@ -209,7 +211,8 @@ export async function runGen(ui) {
   const ctrl = S.ctrl;
   if (window.innerWidth < 760) ui.refresh(); else { setGenBtn(); S._out.dataset.tab = 'replies'; drawReplies(S._repl, ui); }
   try {
-    const res = await generateResponses({ ...baseOpts(p), mode, onStage: (s, st) => pipe.set(s, st), signal: ctrl.signal });
+    const res = p?.sample ? { responses: sampleReplies(), notes: t('sample_note') }
+      : await generateResponses({ ...baseOpts(p), mode, onStage: (s, st) => pipe.set(s, st), signal: ctrl.signal });
     if (seq !== S.seq || (activePersona()?.id || null) !== pid) return; // stale: user moved on
     const items = res.responses.map((r) => ({ r, gen: logGen({ personaId: pid, incoming, text: r.text, category: r.category, length: r.length, mode }) }));
     S.results = { items, notes: res.notes, brief: res.brief, used: res.used, pipe, mode, incoming, personaId: pid, firstMe: prefs().firstMe, revealed: false };

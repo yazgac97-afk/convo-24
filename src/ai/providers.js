@@ -1,7 +1,7 @@
 // Provider-agnostic chat layer: Anthropic Claude, OpenAI GPT, Google Gemini and any
 // OpenAI-compatible local server (Ollama, LM Studio, llama.cpp, vLLM…).
 // Streaming over SSE, retries with backoff, usage accounting, JSON extraction.
-import { app, addUsage, persist } from '../state.js';
+import { app, addUsage, persist, activePersona } from '../state.js';
 import { getSecret } from '../store.js';
 import { sleep, estTokens } from '../util.js';
 
@@ -160,6 +160,7 @@ async function errorFrom(res) {
  * Returns the full text.
  */
 export async function chat(opts) {
+  if (app.settings.sample && activePersona()?.sample) throw new AIError('sample', 'sample'); // the sample person never reaches the network
   const r = await resolve(opts.task || 'deep');
   const stream = app.settings.stream !== false && !!opts.onText;
   const spec = r.provider === 'anthropic' ? buildAnthropic({ ...opts, model: r.model }, stream)
@@ -198,9 +199,10 @@ export async function chat(opts) {
       text = parseWhole(r.provider, await res.json(), usage);
       opts.onText?.(text, text);
     }
+    const est = !usage.in || !usage.out;
     if (!usage.in) usage.in = estTokens(opts.system + JSON.stringify(opts.messages));
     if (!usage.out) usage.out = estTokens(text);
-    addUsage(opts.task || 'deep', r.provider, usage.in, usage.out);
+    addUsage(opts.task || 'deep', r.provider, usage.in, usage.out, r.model, est);
     return text;
   }
 }
@@ -272,6 +274,7 @@ export function explain(e, t) {
   const m = String(e?.message || e);
   if (m.startsWith('no-key:')) return t('err_nokey', { p: PROVIDERS[m.slice(7)]?.label || m.slice(7) });
   if (m.startsWith('no-model:')) return t('err_nomodel', { task: t('task_' + m.slice(9)) });
+  if (e?.code === 'sample') return t('err_sample');
   if (e?.code === 'auth') return t('err_auth') + ' — ' + m;
   if (e?.code === 'rate') return t('err_rate');
   if (e?.code === 'notfound') return t('err_notfound') + ' — ' + m;

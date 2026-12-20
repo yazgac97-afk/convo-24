@@ -11,7 +11,7 @@ export const DEFAULT_SETTINGS = {
   uiLang: (typeof navigator !== 'undefined' && navigator.language?.startsWith('tr')) ? 'tr' : 'en',
   genLang: 'auto',
   theme: 'dark',
-  mode: 'ADVANCED',
+  mode: 'FAST', // new installs start fast; saved settings keep their mode
   anonymize: true,
   anonNames: [],
   providers: {
@@ -79,7 +79,8 @@ export async function deletePersona(id) {
   app.memories = app.memories.filter((m) => m.personaId !== id);
   app.sims = app.sims.filter((s) => s.personaId !== id);
   app.trees = app.trees.filter((s) => s.personaId !== id);
-  ['personas', 'memories', 'sims', 'trees'].forEach(persist);
+  app.gens = app.gens.filter((g) => g.personaId !== id);
+  ['personas', 'memories', 'sims', 'trees', 'gens'].forEach(persist);
   await S.remove('msgs:' + id);
   if (app.settings.activePersona === id) { app.settings.activePersona = app.personas[0]?.id || null; persist('settings'); }
 }
@@ -184,7 +185,7 @@ export function addTwinSample(text, kind, original, reason) {
 }
 
 // ---- usage -----------------------------------------------------------------
-export function addUsage(task, provider, inTok, outTok) {
+export function addUsage(task, provider, inTok, outTok, model, estimated) {
   const day = new Date().toISOString().slice(0, 10);
   const u = app.usage;
   u.byDay[day] ||= { in: 0, out: 0, calls: 0 };
@@ -194,5 +195,6 @@ export function addUsage(task, provider, inTok, outTok) {
   u.byTask[task].in += inTok; u.byTask[task].out += outTok; u.byTask[task].calls++;
   u.byProvider ||= {}; u.byProvider[provider] ||= { in: 0, out: 0, calls: 0 };
   u.byProvider[provider].in += inTok; u.byProvider[provider].out += outTok; u.byProvider[provider].calls++;
+  if (model) { const k = `${provider} · ${model}`; u.byModel ||= {}; u.byModel[k] ||= { in: 0, out: 0, calls: 0, est: 0 }; const m = u.byModel[k]; m.in += inTok; m.out += outTok; m.calls++; if (estimated) m.est++; }
   persist('usage');
 }
