@@ -588,6 +588,12 @@ await check('Encrypted backup: export then restore', async () => {
   await modalOk('Export');
   const file = await dl; const path = join(OUT, 'backup.c24'); await file.saveAs(path);
   const txt = readFileSync(path, 'utf8'); assert.ok(txt.includes('"ct"') && !txt.includes('Ayşe'));
+  // decrypt it here: the backup must not contain API keys
+  const o = JSON.parse(txt); const { webcrypto: wc } = await import('node:crypto');
+  const base = await wc.subtle.importKey('raw', new TextEncoder().encode('backup-pass'), 'PBKDF2', false, ['deriveKey']);
+  const k = await wc.subtle.deriveKey({ name: 'PBKDF2', salt: Buffer.from(o.salt, 'base64'), iterations: 310000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  const plain = new TextDecoder().decode(await wc.subtle.decrypt({ name: 'AES-GCM', iv: Buffer.from(o.iv, 'base64') }, k, Buffer.from(o.ct, 'base64')));
+  assert.ok(plain.includes('Ayşe') && !plain.includes('sk-ant-test') && !plain.includes('"secrets"'), 'backup has data but no API keys');
   const chooser = page.waitForEvent('filechooser');
   await btn('Restore backup').click();
   await (await chooser).setFiles(path);

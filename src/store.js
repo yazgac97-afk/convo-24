@@ -152,9 +152,10 @@ export async function remove(name) { cache.delete(name); dirty.delete(name); awa
 window.addEventListener('pagehide', () => { flush(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
 
-export async function exportAll() { await flush(); return loadAllRaw(); }
+/** Backups never carry API keys (on Android they live in the Keystore anyway; in the browser they are left out here). */
+export async function exportAll() { await flush(); const all = await loadAllRaw(); delete all.secrets; return all; }
 export async function importAll(obj) {
-  for (const [k, v] of Object.entries(obj)) { cache.set(k, v); await kvSet(k, await encryptJSON(v)); }
+  for (const [k, v] of Object.entries(obj)) { if (k === 'secrets') continue; cache.set(k, v); await kvSet(k, await encryptJSON(v)); }
 }
 export async function wipeAll() {
   cache.clear(); dirty.clear();
