@@ -2,7 +2,7 @@ import './styles.css';
 import { h, clear, modal, toast, promptBox } from './util.js';
 import { t, setLang } from './i18n.js';
 import * as store from './store.js';
-import { app, loadAll, persist, activePersona, setActive, newPersona } from './state.js';
+import { app, loadAll, persist, activePersona, setActive, newPersona, recentPersonas } from './state.js';
 import { openCopilot, resetCopilot } from './views/copilot.js';
 import { App as CapApp } from '@capacitor/app';
 import { listenForShares, b64ToFile } from './native.js';
@@ -27,7 +27,12 @@ export const ROUTES = {
   twin: { view: twin, icon: '◐' },
   settings: { view: settings, icon: '⚙' },
 };
-const BOTTOM = ['home', 'respond', 'simulate', 'train'];
+const BOTTOM = ['home', 'respond', 'practice', 'personas'];
+export const PRACTICE = ['simulate', 'branches', 'train'];
+const MORE = ['twin', 'settings'];
+
+/** Pratik = one bottom tab for Simulation / Branches / Training; it reopens the last one used. */
+const practiceRoute = () => (PRACTICE.includes(app.settings.lastPractice) ? app.settings.lastPractice : 'simulate');
 
 /** Shared UI context. `focus` is what the copilot works on (selected reply, draft…). */
 export const ui = {
@@ -49,49 +54,72 @@ export function applyPrefs() { setLang(app.settings.uiLang); applyTheme(); }
 ui.applyPrefs = applyPrefs;
 
 let root, mainEl;
+
+function personaPicker() {
+  const p = activePersona();
+  const q = h('input.inp', { type: 'search', placeholder: t('search_person'), 'aria-label': t('search_person') });
+  const list = h('div.pick-list');
+  const close = () => wrap.remove();
+  const choose = (id) => { setActive(id); close(); shell(); render(); };
+  const draw = () => {
+    const f = q.value.trim().toLocaleLowerCase(app.settings.uiLang);
+    const rec = recentPersonas().filter((x) => x.id !== p?.id);
+    const all = app.personas.filter((x) => !f || x.name.toLocaleLowerCase(app.settings.uiLang).includes(f));
+    const row = (x) => h('button.pick-i' + (p && x.id === p.id ? '.on' : ''), { onclick: () => choose(x.id) }, h('span.av', x.name.slice(0, 1).toLocaleUpperCase(app.settings.uiLang)), x.name);
+    clear(list).append(
+      !f && rec.length ? h('div.lbl', t('recent')) : null, !f ? rec.slice(0, 3).map(row) : null,
+      h('div.lbl', t('nav_personas')), all.length ? all.map(row) : h('p.small.muted', t('no_match')),
+      h('button.pick-i' + (!p ? '.on' : ''), { onclick: () => choose('none') }, h('span.av.dim', '∅'), t('no_persona_continue')),
+      h('button.pick-i', { onclick: async () => { close(); const name = await promptBox(t('new_persona'), t('name')); if (name && name.trim()) { const np = newPersona(name.trim()); setActive(np.id); ui.go('personas', { id: np.id }); shell(); render(); } } }, h('span.av', '+'), t('new_persona')));
+  };
+  q.addEventListener('input', draw);
+  const wrap = h('div.sheet-wrap', { onclick: (e) => { if (e.target === wrap) close(); } }, h('div.sheet.picker', { role: 'dialog', 'aria-label': t('persona') }, q, list));
+  wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  draw(); document.body.append(wrap);
+  if (app.personas.length > 6) setTimeout(() => q.focus(), 30);
+}
+
 function shell() {
   root = document.getElementById('app');
   clear(root);
   const p = activePersona();
-  const sel = h('select.persona-sel', { 'aria-label': t('persona'), onchange: async (e) => {
-    if (e.target.value === '__new') {
-      const name = await promptBox(t('new_persona'), t('name'));
-      if (name && name.trim()) { const np = newPersona(name.trim()); setActive(np.id); ui.go('personas', { id: np.id }); }
-      else e.target.value = activePersona()?.id || '';
-      shell(); render(); return;
-    }
-    setActive(e.target.value); shell(); render();
-  } },
-  app.personas.length ? null : h('option', { value: '' }, t('no_persona')),
-  app.personas.map((x) => h('option', { value: x.id, selected: p && x.id === p.id }, x.name)),
-  h('option', { value: '__new' }, '+ ' + t('new_persona')));
-
-  const modeSeg = h('div.mode', ['FAST', 'ADVANCED', 'DEEP'].map((m) =>
-    h('button' + (app.settings.mode === m ? '.on' : ''), { title: t('mode_' + m.toLowerCase() + '_d'), onclick: () => { app.settings.mode = m; persist('settings'); shell(); render(); } }, m === 'ADVANCED' ? 'ADV' : m)));
-
-  const langSeg = h('div.mode.lang', ['tr', 'en'].map((l) =>
-    h('button' + (app.settings.uiLang === l ? '.on' : ''), { title: l === 'tr' ? 'Türkçe' : 'English', onclick: () => setUiLang(l) }, l.toUpperCase())));
+  const pbtn = h('button.persona-btn', { 'aria-label': t('persona') + ': ' + (p ? p.name : t('no_persona')), onclick: personaPicker },
+    h('span.pb-name', p ? p.name : t('no_persona')), h('i', '▾'));
+  const modeSel = h('select.mode-sel', { 'aria-label': t('default_mode'), title: t('mode_' + app.settings.mode.toLowerCase() + '_d'),
+    onchange: (e) => { app.settings.mode = e.target.value; persist('settings'); shell(); render(); } },
+  ['FAST', 'ADVANCED', 'DEEP'].map((m) => h('option', { value: m, selected: app.settings.mode === m }, m === 'ADVANCED' ? 'ADV' : m)));
+  const other = app.settings.uiLang === 'tr' ? 'en' : 'tr';
+  const langBtn = h('button.lang-btn', { title: other === 'tr' ? 'Türkçe' : 'English', 'aria-label': other === 'tr' ? 'Türkçe' : 'English', onclick: () => setUiLang(other) }, other.toUpperCase());
+  const cpBtn = h('button.cp-btn', { 'aria-label': t('copilot'), title: t('copilot'), onclick: () => openCopilot(ui) }, h('i', '✦'), h('span', t('copilot')));
   const top = h('header.top',
     h('div.brand', { onclick: () => ui.go('home') }, h('b', 'CONVO'), h('span', '24')),
-    sel, modeSeg, langSeg);
+    pbtn, modeSel, langBtn, cpBtn);
 
-  const rail = h('nav.rail', Object.entries(ROUTES).map(([k, r]) =>
-    h('a' + (ui.route === k ? '.on' : ''), { href: '#/' + k }, h('i', r.icon), h('span', t('nav_' + k)))));
+  const isOn = (k) => ui.route === k || (k === 'practice' && PRACTICE.includes(ui.route)) || (k === 'more' && MORE.includes(ui.route));
+  const railKeys = ['home', 'respond', ...PRACTICE, 'personas', ...MORE];
+  const rail = h('nav.rail', railKeys.map((k) =>
+    h('a' + (ui.route === k ? '.on' : ''), { href: '#/' + k }, h('i', ROUTES[k].icon), h('span', t('nav_' + k)))));
 
-  const more = h('button' + (!BOTTOM.includes(ui.route) ? '.on' : ''), { onclick: openMore }, h('i', '⋯'), h('span', t('more')));
-  const bottom = h('nav.bottom', BOTTOM.map((k) =>
-    h('a' + (ui.route === k ? '.on' : ''), { href: '#/' + k }, h('i', ROUTES[k].icon), h('span', t('nav_' + k)))), more);
+  const more = h('button' + (isOn('more') ? '.on' : ''), { onclick: openMore, 'aria-label': t('nav_more') }, h('i', '⋯'), h('span', t('nav_more')));
+  const bottom = h('nav.bottom', BOTTOM.map((k) => k === 'practice'
+    ? h('a' + (isOn(k) ? '.on' : ''), { href: '#/' + practiceRoute() }, h('i', '◎'), h('span', t('nav_practice')))
+    : h('a' + (isOn(k) ? '.on' : ''), { href: '#/' + k }, h('i', ROUTES[k].icon), h('span', t('nav_' + k)))), more);
 
   mainEl = h('main.main');
-  const fab = h('button.fab', { title: t('copilot'), 'aria-label': t('copilot'), onclick: () => openCopilot(ui) }, '✦');
-  root.append(top, h('div.body', rail, mainEl), bottom, fab);
+  root.append(top, h('div.body', rail, mainEl), bottom);
 }
 
 function openMore() {
-  const items = Object.keys(ROUTES).filter((k) => !BOTTOM.includes(k));
   const sheet = h('div.sheet-wrap', { onclick: (e) => { if (e.target === sheet) sheet.remove(); } },
-    h('div.sheet', items.map((k) => h('a.sheet-item', { href: '#/' + k, onclick: () => sheet.remove() }, h('i', ROUTES[k].icon), t('nav_' + k)))));
+    h('div.sheet', MORE.map((k) => h('a.sheet-item', { href: '#/' + k, onclick: () => sheet.remove() }, h('i', ROUTES[k].icon), t('nav_' + k))),
+      h('button.sheet-item', { onclick: () => { sheet.remove(); openCopilot(ui); } }, h('i', '✦'), t('copilot'))));
   document.body.append(sheet);
+}
+
+/** Simulation / Branches / Training switcher shown at the top of each practice screen. */
+function practiceSeg() {
+  return h('div.practice-seg', { role: 'tablist' }, PRACTICE.map((k) =>
+    h('a' + (ui.route === k ? '.on' : ''), { role: 'tab', 'aria-selected': String(ui.route === k), href: '#/' + k }, h('i', ROUTES[k].icon), t('nav_' + k))));
 }
 
 async function render() {
@@ -101,9 +129,11 @@ async function render() {
   const changed = route !== ui.route;
   ui.route = route;
   if (changed) ui.setFocus(null);
+  if (PRACTICE.includes(route) && app.settings.lastPractice !== route) { app.settings.lastPractice = route; persist('settings'); }
   shell();
   clear(mainEl);
   mainEl.dataset.route = route;
+  if (PRACTICE.includes(route)) mainEl.append(practiceSeg());
   try { await ROUTES[route].view.render(mainEl, ui); } catch (e) { console.error(e); mainEl.append(h('div.err', String(e.message || e))); }
 }
 

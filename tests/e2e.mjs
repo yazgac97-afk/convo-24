@@ -43,6 +43,9 @@ const shot = (n) => page.screenshot({ path: join(OUT, n + '.png') });
 const go = async (r) => { await page.evaluate((x) => { location.hash = '#/' + x; }, r); await page.waitForTimeout(250); };
 const btn = (text) => page.locator('button', { hasText: text }).first();
 const modalOk = async (label) => { await page.locator('.modal-f button', { hasText: label }).click(); await page.waitForTimeout(150); };
+const setMode = async (m) => { await page.locator('select.mode-sel').selectOption(m === 'ADV' ? 'ADVANCED' : m); await page.waitForTimeout(100); };
+const setLangTop = async (l) => { const b = page.locator('button.lang-btn'); if ((await b.textContent()).trim() === l.toUpperCase()) await b.click(); await page.waitForTimeout(150); };
+const personaName = async () => (await page.locator('.persona-btn .pb-name').textContent()).trim();
 const waitNoSpin = (scope = page, ms = 8000) => scope.locator('.spin').first().waitFor({ state: 'detached', timeout: ms }).catch(() => {});
 
 await page.goto('http://127.0.0.1:4173/');
@@ -123,14 +126,16 @@ await check('Themes: dark, light, hybrid, OLED + Turkish UI', async () => {
 });
 
 await check('Top-bar TR / EN switch translates the whole UI', async () => {
-  await page.locator('.mode.lang button', { hasText: 'TR' }).click();
-  await page.locator('nav.bottom', { hasText: 'Antrenman' }).waitFor();
-  await page.locator('.mode.lang button', { hasText: 'EN' }).click();
-  await page.locator('nav.bottom', { hasText: 'Train' }).waitFor();
+  await setLangTop('tr');
+  await page.locator('nav.bottom', { hasText: 'Pratik' }).waitFor();
+  assert.ok(await page.locator('nav.bottom', { hasText: 'Kişiler' }).isVisible());
+  await setLangTop('en');
+  await page.locator('nav.bottom', { hasText: 'Practice' }).waitFor();
 });
 
 await check('Persona: create from the top bar', async () => {
-  await page.locator('select.persona-sel').selectOption('__new');
+  await page.locator('.persona-btn').click();
+  await page.locator('.picker .pick-i', { hasText: 'New persona' }).click();
   await page.locator('.modal input').fill('Ayşe');
   await modalOk('OK');
   await page.locator('.panel-h b', { hasText: 'Ayşe' }).waitFor();
@@ -270,7 +275,7 @@ await check('Respond: new users start with 3 replies; settings summary; number i
 
 for (const mode of ['FAST', 'ADV', 'DEEP']) {
   await check(`Respond: ${mode} mode generates distinct replies`, async () => {
-    await page.locator('.mode button', { hasText: mode }).click();
+    await setMode(mode);
     await go('respond'); await openForm();
     await page.locator('textarea.inp.big').fill('jazz this weekend? Saturday? Ayşe here btw');
     await btn('Generate').click();
@@ -286,7 +291,7 @@ for (const mode of ['FAST', 'ADV', 'DEEP']) {
 }
 
 await check('Intent chip is sent with the request; commitment guard is in the prompt', async () => {
-  await page.locator('.mode button', { hasText: 'FAST' }).click();
+  await setMode('FAST');
   await go('respond'); await openForm();
   await page.locator('.intents .chip', { hasText: 'Decline politely' }).click();
   await btn('Generate').click();
@@ -299,7 +304,7 @@ await check('Intent chip is sent with the request; commitment guard is in the pr
 });
 
 await check('Bilingual replies (TR + EN) edited, copied and flagged separately', async () => {
-  await page.locator('.mode button', { hasText: 'ADV' }).click();
+  await setMode('ADV');
   await go('respond'); await openForm();
   await openSettings();
   await page.locator('label.fld', { hasText: 'Reply language' }).locator('select').selectOption('both');
@@ -332,13 +337,13 @@ await check('Bilingual replies (TR + EN) edited, copied and flagged separately',
   await page.locator('.toast', { hasText: 'Undone' }).waitFor();
   const after = await page.evaluate(async () => (await window.__debug.messages(window.__debug.app.settings.activePersona)).filter((m) => m.text === 'cumartesi olur, kafeyi sen seç').length);
   assert.equal(after, 0);
-  await page.locator('.mode.lang button', { hasText: 'TR' }).click(); await page.waitForTimeout(200);
+  await setLangTop('tr');
   await openForm();
   await page.locator('button.gen-btn').click();
   await page.locator('.rc').first().waitFor({ timeout: 15000 });
   const sys = JSON.parse(mockLog.filter((x) => x.path === '/v1/messages').pop().body);
   assert.ok(JSON.stringify(sys).includes('in natural Turkish'), 'explanations requested in Turkish');
-  await page.locator('.mode.lang button', { hasText: 'EN' }).click(); await page.waitForTimeout(200);
+  await setLangTop('en');
   await openForm();
   await openSettings();
   await page.locator('label.fld', { hasText: 'Reply language' }).locator('select').selectOption('auto');
@@ -403,7 +408,7 @@ await check('Copilot: focus a reply, transform, flashcard, challenge → simulat
   await page.locator('.tabs .chip', { hasText: 'Replies' }).click();
   if (!(await page.locator('.rc').count())) { await openForm(); await btn('Generate').click(); await page.locator('.rc').nth(3).waitFor({ timeout: 15000 }); }
   await page.locator('.rc-text').nth(3).click();
-  await page.locator('.fab').click();
+  await page.locator('.cp-btn').click();
   await page.locator('.copilot.open').waitFor();
   assert.ok((await page.locator('.cp-focus').inputValue()).length > 5);
   await page.locator('.cp-cmds .chip', { hasText: 'More natural' }).click();
@@ -539,7 +544,7 @@ await check('Persistence: everything survives a reload (encrypted IndexedDB)', a
   assert.ok(raw.includes('"ct"') && !raw.includes('Ayşe'), 'stored ciphertext only');
   await page.waitForTimeout(600);
   await page.reload(); await page.waitForSelector('.top');
-  assert.equal(await page.locator('select.persona-sel').inputValue().then(() => page.locator('select.persona-sel option:checked').textContent()), 'Ayşe');
+  assert.equal(await personaName(), 'Ayşe');
 });
 
 // ---- unfolded inner screen ----
@@ -569,7 +574,7 @@ await check('Passphrase lock: set, lock screen on reload, wrong/right passphrase
   await page.locator('.lock', { hasText: 'Wrong passphrase' }).waitFor({ timeout: 10000 });
   await page.locator('.lock input').fill('correct horse'); await page.locator('.lock button').click();
   await page.waitForSelector('.top', { timeout: 15000 });
-  assert.equal(await page.locator('select.persona-sel option:checked').textContent(), 'Ayşe');
+  assert.equal(await personaName(), 'Ayşe');
   await go('settings');
   await btn('Change / remove passphrase').click();
   await modalOk('Remove lock');

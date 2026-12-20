@@ -431,3 +431,27 @@ details.used, details.brief { padding: 8px 10px; font-size: 13px; }
 .bub.hl { outline: 2px solid var(--ac); }
 details.unknown, details.diff { margin: 8px 0; border: 1px solid var(--line); padding: 6px 10px; }
 details.unknown > summary, details.diff > summary { cursor: pointer; min-height: 36px; display: flex; align-items: center; color: var(--mut); }
+
+/* v1.2: top bar, navigation, practice hub */
+.fab { display: none; }
+.persona-btn { flex: 1; min-width: 0; max-width: 260px; display: flex; align-items: center; justify-content: space-between; gap: 6px; background: var(--cell); border: 1px solid var(--line); color: var(--ink); padding: 0 10px; min-height: 40px; border-radius: 2px; cursor: pointer; font-size: 14px; }
+.persona-btn .pb-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.persona-btn i { font-style: normal; color: var(--mut2); }
+.mode-sel { background: var(--cell); color: var(--ink); border: 1px solid var(--line); min-height: 40px; padding: 0 4px; font: 700 12px 'Roboto Condensed', sans-serif; letter-spacing: .06em; border-radius: 2px; }
+.lang-btn, .cp-btn { background: transparent; border: 1px solid var(--line); color: var(--topink); min-height: 40px; min-width: 40px; padding: 0 8px; font: 700 12px 'Roboto Condensed', sans-serif; letter-spacing: .08em; cursor: pointer; border-radius: 2px; display: flex; align-items: center; gap: 4px; }
+.cp-btn i { font-style: normal; color: var(--ac); font-size: 16px; }
+body.has-focus .cp-btn { border-color: var(--ac); box-shadow: 0 0 0 1px var(--ac); }
+@media (max-width: 560px) { .cp-btn span { display: none; } }
+@media (max-width: 360px) { .top { gap: 4px; padding: 6px 6px; } .brand { display: none; } .lang-btn, .cp-btn { padding: 0 6px; } }
+.picker { max-height: 80vh; display: flex; flex-direction: column; gap: 6px; padding: 10px; }
+.pick-list { overflow: auto; display: flex; flex-direction: column; }
+.pick-i { display: flex; align-items: center; gap: 10px; min-height: 48px; background: none; border: 0; border-bottom: 1px solid var(--line); color: var(--ink); text-align: left; padding: 0 6px; font-size: 15px; cursor: pointer; }
+.pick-i.on { background: var(--sel); }
+.av.dim { background: var(--cell); color: var(--mut2); border: 1px solid var(--line); }
+.sheet-item { background: none; border: 0; width: 100%; text-align: left; color: var(--ink); font: inherit; cursor: pointer; }
+.practice-seg { display: flex; border: 1px solid var(--line); margin-bottom: 10px; background: var(--pan2); }
+.practice-seg a { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; color: var(--mut); font-weight: 500; border-right: 1px solid var(--line); }
+.practice-seg a:last-child { border-right: 0; }
+.practice-seg a i { font-style: normal; }
+.practice-seg a.on { background: var(--sel); color: var(--ink); box-shadow: inset 0 -2px 0 var(--ac); }
+@media (min-width: 760px) { .practice-seg { display: none; } }

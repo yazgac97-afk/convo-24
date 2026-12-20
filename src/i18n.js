@@ -127,6 +127,7 @@ const EN = {
   new_vs_dup: '{n} new messages · {d} already imported (skipped)', group_chat_note: 'Group chat: only the sender you map to “them” becomes this person; others are kept apart.',
   unsure_lines: '{n} lines could not be parsed reliably — check them in the preview.', swap_me_them: 'Swap me ↔ them',
   ocr_send_title: 'Send screenshots to the provider?', ocr_send_q: '{n} image(s) will be sent to {p} to read the text. Continue?', send_images: 'Send images',
+  nav_practice: 'Practice', nav_more: 'More', search_person: 'Search people', no_match: 'No match',
 };
 
 const TR = {
@@ -240,6 +241,7 @@ const TR = {
   new_vs_dup: '{n} yeni mesaj · {d} tanesi zaten içe aktarılmış (atlandı)', group_chat_note: 'Grup sohbeti: yalnızca “karşı taraf” olarak eşlediğin kişi bu kişiye eklenir; diğerleri ayrı tutulur.',
   unsure_lines: '{n} satır güvenilir biçimde okunamadı — önizlemede kontrol et.', swap_me_them: 'Ben ↔ karşı taraf değiştir',
   ocr_send_title: 'Ekran görüntüleri sağlayıcıya gönderilsin mi?', ocr_send_q: 'Metni okumak için {n} görsel {p} sağlayıcısına gönderilecek. Devam edilsin mi?', send_images: 'Görselleri gönder',
+  nav_practice: 'Pratik', nav_more: 'Diğer', search_person: 'Kişi ara', no_match: 'Eşleşme yok',
 };
 
 const D = { en: EN, tr: TR };
