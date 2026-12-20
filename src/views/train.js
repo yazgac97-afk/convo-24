@@ -29,15 +29,22 @@ export function trainStats() {
   const due = app.cards.filter((c) => isDue(c, now));
   const ret = app.reviews.filter((r) => r.track === 'retention').slice(-40).map((r) => r.score);
   const imp = app.reviews.filter((r) => r.track === 'improv').slice(-40).map((r) => r.score);
-  return { total: app.cards.length, due: due.length, newCount: app.cards.filter((c) => c.fsrs.state === State.New).length, retention: avg(ret), improv: avg(imp), reviews: app.reviews.length };
+  const recent = app.reviews.slice(-40);
+  const secs = recent.map((r) => r.secs).filter((x) => x > 0);
+  return { total: app.cards.length, due: due.length, newCount: app.cards.filter((c) => c.fsrs.state === State.New).length, retention: avg(ret), improv: avg(imp), retN: ret.length, impN: imp.length,
+    reviews: app.reviews.length, noHint: recent.filter((r) => !r.hint).length, recentN: recent.length, secs: secs.length ? Math.round(secs.reduce((a, b) => a + b, 0) / secs.length) : null };
 }
+/** With fewer than 5 attempts a percentage is noise: show the attempt count instead. */
+const pct = (v, n) => (v == null || !n ? '—' : n < 5 ? t('n_attempts', { n }) : v + '%');
 
 function statsBar(st) {
   return h('div.stats.wide.train-stats',
     h('div.stat', h('b', String(st.due)), h('small', t('due_now'))),
     h('div.stat', h('b', String(st.total)), h('small', t('cards'))),
-    h('div.stat', h('b', st.retention == null ? '—' : st.retention + '%'), h('small', t('retention'))),
-    h('div.stat', h('b', st.improv == null ? '—' : st.improv + '%'), h('small', t('improvisation'))));
+    h('div.stat', h('b', pct(st.retention, st.retN)), h('small', t('retention'))),
+    h('div.stat', h('b', pct(st.improv, st.impN)), h('small', t('improvisation'))),
+    st.recentN ? h('div.stat', h('b', `${st.noHint}/${st.recentN}`), h('small', t('no_hint'))) : null,
+    st.secs != null ? h('div.stat', h('b', st.secs + 's'), h('small', t('avg_time'))) : null);
 }
 
 export async function render(main, ui) {
@@ -124,12 +131,19 @@ async function showDrill(stage, ui) {
     const win = clamp(c.timedWindow || 15, app.settings.timed?.min || 3, app.settings.timed?.max || 15);
     const bar = h('div.timer', h('i'));
     cue.append(h('p', t('dq_timed', { s: win })), scen || h('div.quote.fade', c.front), bar);
-    const start = Date.now();
+    // the clock only runs while the app is visible; it pauses in the background and survives folding
+    let used = 0, last = Date.now();
     bar.firstChild.style.animationDuration = win + 's';
+    const cur = S.session.current;
     const timer = setInterval(() => {
-      if (!stage.isConnected || S.session?.current?.card !== c) return clearInterval(timer);
-      if ((Date.now() - start) / 1000 >= win) { clearInterval(timer); ans.disabled = true; S.session.current.timedOut = true; submitBtn.click(); }
+      if (!stage.isConnected || S.session?.current !== cur || cur.revealed) return clearInterval(timer);
+      const now = Date.now();
+      if (document.hidden || cur.paused) { last = now; bar.firstChild.style.animationPlayState = 'paused'; return; }
+      bar.firstChild.style.animationPlayState = 'running';
+      used += (now - last) / 1000; last = now;
+      if (used >= win) { clearInterval(timer); ans.readOnly = true; cur.timedOut = true; submitBtn.click(); }
     }, 200);
+    cue.append(h('div.row.small', h('button.ib', { onclick: (e) => { cur.paused = !cur.paused; e.target.textContent = cur.paused ? '▶ ' + t('resume') : '❚❚ ' + t('pause'); if (!cur.paused) ans.focus(); } }, '❚❚ ' + t('pause'))));
     S.session.current.window = win;
   } else if (drill === 'adapt' || drill === 'continue') {
     cue.append(spinner(t('preparing')));
@@ -170,6 +184,8 @@ async function showDrill(stage, ui) {
 
 async function reveal(stage, c, drill, answer, ui, { extra = '', skipped = false } = {}) {
   const cur = S.session.current;
+  if (cur.revealed) return; // timer expiry and a Check press at the same moment → one result, one FSRS update
+  cur.revealed = true;
   const elapsed = (Date.now() - cur.t0) / 1000;
   const res = h('div.result');
   stage.querySelector('.drill-area')?.replaceWith(res);
@@ -183,6 +199,8 @@ async function reveal(stage, c, drill, answer, ui, { extra = '', skipped = false
     try {
       g = await grade(c, drill, answer, extra);
       score = clamp(Math.round(+g.score || 0), 0, 100);
+      // adapting or paraphrasing means new words: a verbatim copy cannot earn full marks
+      if ((drill === 'adapt' || drill === 'paraphrase') && local > 0.85) score = Math.min(score, 50);
       sp.replaceWith(h('div.grade', h('b.score', score), h('div', h('b', g.verdict), h('p.small', g.feedback), g.better ? h('div.small', '→ ', g.better) : null)));
     } catch (e) {
       // offline estimate when no model is reachable
@@ -198,12 +216,13 @@ async function reveal(stage, c, drill, answer, ui, { extra = '', skipped = false
   const preview = F.repeat(toFsrs(c.fsrs), new Date());
   const ivl = (r) => { const d = preview[r].card.due - Date.now(); return d < 3600e3 ? Math.max(1, Math.round(d / 60e3)) + 'm' : d < 86400e3 ? Math.round(d / 3600e3) + 'h' : Math.round(d / 86400e3) + 'd'; };
   const rate = (r) => {
+    if (cur.rated) return; cur.rated = true;
     const out = F.next(toFsrs(c.fsrs), new Date(), r);
     c.fsrs = fromFsrs(out.card); c.seen = (c.seen || 0) + 1; c.lastDrill = drill;
     const finalScore = score == null ? { 1: 20, 2: 55, 3: 80, 4: 95 }[r] : score;
     c.stats[track].push(finalScore); if (c.stats[track].length > 30) c.stats[track].shift();
     if (drill === 'timed') c.timedWindow = clamp((c.timedWindow || 15) + (finalScore >= 70 ? -2 : 3), app.settings.timed?.min || 3, app.settings.timed?.max || 15);
-    app.reviews.push({ cardId: c.id, at: Date.now(), drill, track, score: finalScore, rating: r, secs: Math.round(elapsed) });
+    app.reviews.push({ cardId: c.id, at: Date.now(), drill, track, score: finalScore, rating: r, secs: Math.round(elapsed), hint: !!skipped, local: !g });
     if (app.reviews.length > 5000) app.reviews.splice(0, app.reviews.length - 5000);
     persist('cards'); persist('reviews');
     document.querySelector('.stats.train-stats')?.replaceWith(statsBar(trainStats()));

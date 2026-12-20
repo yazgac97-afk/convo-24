@@ -455,3 +455,9 @@ body.has-focus .cp-btn { border-color: var(--ac); box-shadow: 0 0 0 1px var(--ac
 .practice-seg a i { font-style: normal; }
 .practice-seg a.on { background: var(--sel); color: var(--ink); box-shadow: inset 0 -2px 0 var(--ac); }
 @media (min-width: 760px) { .practice-seg { display: none; } }
+
+.cp-cmds { display: flex; flex-direction: column; gap: 4px; }
+.cp-grp { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.cp-g { font: 700 11px 'Roboto Condensed', sans-serif; text-transform: uppercase; letter-spacing: .08em; color: var(--mut2); min-width: 64px; }
+
+.tree-fold > summary { cursor: pointer; min-height: 44px; }

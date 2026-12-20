@@ -69,8 +69,15 @@ async function startTree(p, ui) {
 }
 
 function drawTree(box, tr, ui, redraw) {
-  clear(box).append(h('div.panel-h', t('tree')));
+  // cover screen: the tree is collapsed so the 8 branches are not listed twice (tree + node panel)
+  const narrow = window.innerWidth < 760;
+  const n = Object.keys(tr.nodes).length;
   const ul = h('div.tree');
+  if (narrow) {
+    const d = h('details.tree-fold', S.treeOpen ? { open: true } : {}, h('summary.panel-h', t('tree') + ` (${n})`), ul);
+    d.addEventListener('toggle', () => { S.treeOpen = d.open; });
+    clear(box).append(d);
+  } else clear(box).append(h('div.panel-h', t('tree')), ul);
   const walk = (id, depth) => {
     const n = tr.nodes[id]; if (!n) return;
     ul.append(h('a.tnode.' + n.speaker + (tr.cur === id ? '.on' : '') + (onPath(tr, id) ? '.path' : ''), { style: { paddingLeft: 8 + depth * 14 + 'px' }, onclick: () => { tr.cur = id; persist('trees'); redraw(); } },
@@ -79,7 +86,6 @@ function drawTree(box, tr, ui, redraw) {
     for (const k of n.kids) walk(k, depth + 1);
   };
   if (tr.root) walk(tr.root, 0);
-  box.append(ul);
 }
 const onPath = (tr, id) => pathTo(tr, tr.cur).some((n) => n.id === id);
 
@@ -95,7 +101,7 @@ function drawNode(box, tr, p, ui, redraw) {
     h('div.nt', n.text),
     n.signal ? h('div.small', h('b', t('signal') + ': '), n.signal) : null,
     n.tip ? h('div.small.tip', '◇ ', n.tip) : null,
-    n.coach ? coachView(n.coach) : null);
+    n.coach && (!n.coach.nodeId || n.coach.nodeId === n.id) && (!n.coach.forText || n.coach.forText === n.text) ? coachView(n.coach) : null);
   box.append(card);
   const kids = n.kids.map((k) => tr.nodes[k]);
 
@@ -113,8 +119,8 @@ function drawNode(box, tr, p, ui, redraw) {
       const m = addNode(tr, n.id, { speaker: 'me', text });
       tr.cur = m.id; persist('trees'); redraw();
       const pb = ui._branchRedraw;
-      try { m.coach = await coach(p, pathTo(tr, n.id).map((x) => ({ speaker: x.speaker, text: x.text })), text); persist('trees'); } catch (e) { toast(e.message, 'err'); }
-      pb?.();
+      try { m.coach = { ...(await coach(p, pathTo(tr, n.id).map((x) => ({ speaker: x.speaker, text: x.text })), text)), forText: text, nodeId: m.id }; persist('trees'); } catch (e) { toast(e.message, 'err'); }
+      if (ui.params.tree === tr.id || !ui.params.tree) pb?.(); // only redraw if this tree is still on screen
     };
     box.append(h('div.lbl', t('respond_independently')), inp,
       h('div.row.btns',
@@ -136,7 +142,8 @@ function drawNode(box, tr, p, ui, redraw) {
 
 async function coachNode(btn, tr, n, p, redraw) {
   btn.disabled = true; btn.textContent = t('coaching');
-  try { n.coach = await coach(p, pathTo(tr, n.parent || n.id).filter((x) => x.id !== n.id).map((x) => ({ speaker: x.speaker, text: x.text })), n.text); persist('trees'); } catch (e) { toast(e.message, 'err'); }
+  const text = n.text;
+  try { const c = await coach(p, pathTo(tr, n.parent || n.id).filter((x) => x.id !== n.id).map((x) => ({ speaker: x.speaker, text: x.text })), text); if (n.text === text) { n.coach = { ...c, forText: text, nodeId: n.id }; persist('trees'); } } catch (e) { toast(e.message, 'err'); }
   redraw();
 }
 

@@ -128,6 +128,9 @@ const EN = {
   unsure_lines: '{n} lines could not be parsed reliably — check them in the preview.', swap_me_them: 'Swap me ↔ them',
   ocr_send_title: 'Send screenshots to the provider?', ocr_send_q: '{n} image(s) will be sent to {p} to read the text. Continue?', send_images: 'Send images',
   nav_practice: 'Practice', nav_more: 'More', search_person: 'Search people', no_match: 'No match',
+  cpg_edit: 'Edit', cpg_explain: 'Explain', cpg_practice: 'Practice',
+  retry_turn: 'Try this turn again', retry_turn_s: 'retry',
+  pause: 'Pause', resume: 'Resume', n_attempts: '{n} tries', no_hint: 'without hints', avg_time: 'avg. answer time',
 };
 
 const TR = {
@@ -242,6 +245,9 @@ const TR = {
   unsure_lines: '{n} satır güvenilir biçimde okunamadı — önizlemede kontrol et.', swap_me_them: 'Ben ↔ karşı taraf değiştir',
   ocr_send_title: 'Ekran görüntüleri sağlayıcıya gönderilsin mi?', ocr_send_q: 'Metni okumak için {n} görsel {p} sağlayıcısına gönderilecek. Devam edilsin mi?', send_images: 'Görselleri gönder',
   nav_practice: 'Pratik', nav_more: 'Diğer', search_person: 'Kişi ara', no_match: 'Eşleşme yok',
+  cpg_edit: 'Düzenle', cpg_explain: 'Açıkla', cpg_practice: 'Pratik',
+  retry_turn: 'Bu turu tekrar dene', retry_turn_s: 'tekrar',
+  pause: 'Duraklat', resume: 'Devam', n_attempts: '{n} deneme', no_hint: 'ipucusuz', avg_time: 'ort. yanıt süresi',
 };
 
 const D = { en: EN, tr: TR };

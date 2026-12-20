@@ -19,8 +19,12 @@ const PROMPTS = {
   istanbul: 'Make it sound like a sophisticated Istanbul native would text it (in Turkish).',
   explain: 'Explain why this works (or why it does not). Be concise and specific.',
   teach: 'Teach me how to improvise this kind of line myself: the principle, a 3-step method and two quick practice prompts.',
+  derehearse: 'Remove anything that sounds rehearsed, scripted or like a pickup line; keep the meaning and the certainty exactly as they are.',
   challenge: 'Create one difficult but realistic conversation scenario for me to practise with this persona. Output only the scenario in 2-3 sentences, written as a setup (what just happened and what they texted).',
 };
+
+/** Commands grouped by what they do; the last few used float to the top. */
+export const GROUPS = { edit: ['natural', 'intelligent', 'unpredictable', 'different', 'british', 'istanbul', 'derehearse'], explain: ['explain', 'teach'], practice: ['flashcard', 'simulate', 'challenge'] };
 
 let panel = null, history = [];
 
@@ -55,16 +59,29 @@ function build(ui) {
   const input = h('textarea.inp.cp-in', { rows: 1, placeholder: t('cp_ask') });
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(input.value); } });
   const ctxLine = h('div.cp-ctx');
+  const cmds = h('div.cp-cmds');
+  const drawCmds = () => {
+    const rec = (app.settings.cpRecent || []).filter((c) => COMMANDS.includes(c)).slice(0, 3);
+    const chip = (c) => h('button.chip', { onclick: () => { app.settings.cpRecent = [c, ...(app.settings.cpRecent || []).filter((x) => x !== c)].slice(0, 5); drawCmds(); command(c); } }, t('cmd_' + c));
+    clear(cmds).append(
+      rec.length ? h('div.cp-grp', h('span.cp-g', t('recent')), rec.map(chip)) : null,
+      Object.entries(GROUPS).map(([g, list]) => h('div.cp-grp', h('span.cp-g', t('cpg_' + g)), list.map(chip))));
+  };
+  drawCmds();
   panel = h('aside.copilot',
     h('div.cp-h', h('b', '✦ ' + t('copilot')), ctxLine, h('button.ib', { onclick: () => { history = []; clear(out); } }, t('clear')), h('button.ib', { onclick: () => panel.classList.remove('open') }, '✕')),
     h('div.cp-lbl', t('cp_working_on')), focus,
-    h('div.cp-cmds', COMMANDS.map((c) => h('button.chip', { onclick: () => command(c) }, t('cmd_' + c)))),
+    cmds,
     out,
     h('div.cp-foot', input, h('button.btn.pri', { onclick: () => send(input.value) }, '➤')));
   document.body.append(panel);
 
   panel._sync = (u) => {
     ui = u;
+    // never carry one person's copilot thread over to another
+    const pid = activePersona()?.id || null;
+    if (panel._pid !== undefined && panel._pid !== pid) { history = []; clear(out); }
+    panel._pid = pid;
     focus.value = ui.focus?.text || respondState.incoming || '';
     const p = activePersona();
     ctxLine.textContent = `${t('nav_' + ui.route)}${p ? ' · ' + p.name : ''} · ${app.settings.mode}`;
@@ -88,7 +105,7 @@ function build(ui) {
     await run(text + (focus.value.trim() ? `\n\n(Focused text: "${focus.value.trim()}")` : ''));
   }
   async function run(prompt, oneShot = false, label) {
-    const p = activePersona();
+    const p = activePersona(); const pid = p?.id || null;
     const an = anonymizerFor(p);
     const A = (s) => (an ? an.anon(s) : s);
     const q = h('div.cp-q', label || prompt.split('\n\n')[0]);
@@ -103,6 +120,7 @@ function build(ui) {
         onText: (_, full) => { a.textContent = an ? an.deanon(full) : full; out.scrollTop = out.scrollHeight; },
       });
       const final = an ? an.deanon(text) : text;
+      if ((activePersona()?.id || null) !== pid) { q.remove(); a.remove(); return null; } // late answer for another person
       if (!oneShot) history.push({ role: 'user', content: A(prompt) }, { role: 'assistant', content: text });
       renderAnswer(a, final);
       return final;

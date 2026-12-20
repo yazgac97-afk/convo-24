@@ -59,10 +59,12 @@ function drawChat(box, p, sim, ui) {
   let busy = false, ctrl = null;
 
   const bubble = (turn, i) => {
-    const b = h('div.bub.' + (turn.role === 'me' ? 'me' : 'them'), turn.text);
-    if (turn.role === 'me') b.append(h('div.bub-act', h('button.ib', { onclick: () => coachTurn(i) }, '✓ ' + t('coach_me')), h('button.ib', { onclick: () => addToCards({ front: turn.text, scenario: sim.turns[i - 1]?.text || sim.scenario }) }, '◎')));
+    const b = h('div.bub.' + (turn.role === 'me' ? 'me' : 'them'), { 'data-turn': turn.at }, turn.text);
+    if (turn.role === 'me') b.append(h('div.bub-act', h('button.ib', { onclick: () => coachTurn(i) }, '✓ ' + t('coach_me')),
+      turn.coach ? h('button.ib', { onclick: () => retryTurn(i) }, '↺ ' + t('retry_turn')) : null,
+      h('button.ib', { 'aria-label': t('to_card'), onclick: () => addToCards({ front: turn.text, scenario: sim.turns[i - 1]?.text || sim.scenario }) }, '◎')));
     else b.append(h('div.bub-act', h('button.ib', { onclick: () => { ui.scenario = { incomingForRespond: turn.text }; ui.go('respond'); } }, '↩ ' + t('nav_respond')), h('button.ib', { onclick: () => addToCards({ front: turn.text, type: 'sentence', scenario: t('their_line') }) }, '◎')));
-    if (turn.coach) b.append(coachView(turn.coach));
+    if (turn.coach && (!turn.coach.forText || turn.coach.forText === turn.text)) b.append(coachView(turn.coach));
     return b;
   };
   const drawLog = () => {
@@ -103,10 +105,24 @@ function drawChat(box, p, sim, ui) {
     drawLog(); await reply();
   }
   async function coachTurn(i) {
+    // bind to the turn object and its exact text: indices can shift while a reply is pending
+    const turn = sim.turns[i]; const text = turn.text; const simId = sim.id;
     const path = sim.turns.slice(0, i).map((x) => ({ speaker: x.role, text: x.text }));
-    const b = log.children[i + (sim.scenario ? 2 : 1)];
+    const b = log.querySelector(`[data-turn="${turn.at}"]`);
     const sp = spinner(t('coaching')); b?.append(sp);
-    try { sim.turns[i].coach = await coach(p, path, sim.turns[i].text); persist('sims'); drawLog(); } catch (e) { sp.replaceWith(errBox(e)); }
+    try {
+      const c = await coach(p, path, text);
+      if (turn.text !== text) { sp.remove(); return; }
+      turn.coach = { ...c, forText: text }; persist('sims');
+      if (ui.params.sim === simId || (!ui.params.sim && log.isConnected)) drawLog(); else sp.remove();
+    } catch (e) { sp.replaceWith(errBox(e)); }
+  }
+  /** Retry a turn in a fresh copy of the session up to that point; the original stays untouched. */
+  function retryTurn(i) {
+    const s = newSim(p, sim.scenario);
+    s.title = (sim.title || t('session')) + ' · ' + t('retry_turn_s');
+    s.difficulty = sim.difficulty; s.turns = structuredClone(sim.turns.slice(0, i)).map((x) => { delete x.coach; return x; });
+    persist('sims'); ui.params.sim = s.id; ui.refresh();
   }
   async function suggest() {
     const lastThem = [...sim.turns].reverse().find((x) => x.role === 'them');
@@ -134,6 +150,7 @@ function drawChat(box, p, sim, ui) {
 
 export function coachView(c) {
   return h('div.coach',
+    c.quote ? h('q.ev', c.quote) : null,
     h('div.cv', h('b', '✓ '), c.verdict),
     c.strengths?.length ? h('div.small', h('b', '+ '), c.strengths.join(' · ')) : null,
     c.risks?.length ? h('div.small.risk', h('b', '− '), c.risks.join(' · ')) : null,
