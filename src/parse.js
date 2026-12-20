@@ -91,7 +91,7 @@ export function senders(msgs) {
 
 /** Assign timestamps to undated messages so they sort after existing history, keeping their order. */
 export function stampUndated(msgs, baseTs = Date.now()) {
-  let n = 0; for (const m of msgs) if (!m.ts) m.ts = baseTs + (n++) * 1000;
+  let n = 0; for (const m of msgs) if (!m.ts) { m.ts = baseTs + (n++) * 1000; m.undated = true; }
   return msgs;
 }
 

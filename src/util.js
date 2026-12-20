@@ -63,10 +63,12 @@ export function fmtDate(ts, withTime = true) {
 export function dayKey(ts) { const d = new Date(ts); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); }
 
 // ---- toasts ---------------------------------------------------------------
-export function toast(msg, kind = 'info', ms = 3200) {
+export function toast(msg, kind = 'info', ms = 3200, action) {
   let box = document.getElementById('toasts');
   if (!box) { box = h('div#toasts'); document.body.append(box); }
-  const n = h('div.toast.' + kind, { role: 'status' }, msg);
+  const n = h('div.toast.' + kind, { role: 'status' }, msg,
+    action ? h('button.toast-act', { onclick: () => { n.remove(); action.run(); } }, action.label) : null);
+  if (action) ms = Math.max(ms, 6000);
   box.append(n);
   while (box.children.length > 2) box.firstChild.remove();
   setTimeout(() => { n.classList.add('out'); setTimeout(() => n.remove(), 300); }, ms);

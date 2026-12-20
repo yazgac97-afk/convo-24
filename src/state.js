@@ -65,8 +65,14 @@ export function newPersona(name) {
   return p;
 }
 export const persona = (id) => app.personas.find((p) => p.id === id) || null;
-export const activePersona = () => persona(app.settings.activePersona) || app.personas[0] || null;
-export function setActive(id) { app.settings.activePersona = id; persist('settings'); }
+/** 'none' = the user chose to continue without a persona. */
+export const activePersona = () => (app.settings.activePersona === 'none' ? null : persona(app.settings.activePersona) || app.personas[0] || null);
+export function setActive(id) {
+  app.settings.activePersona = id;
+  if (id && id !== 'none') app.settings.recentPersonas = [id, ...(app.settings.recentPersonas || []).filter((x) => x !== id)].slice(0, 5);
+  persist('settings');
+}
+export const recentPersonas = () => (app.settings.recentPersonas || []).map(persona).filter(Boolean);
 
 export async function deletePersona(id) {
   app.personas = app.personas.filter((p) => p.id !== id);
@@ -89,12 +95,23 @@ export function setTrait(p, key, entry) {
 
 // ---- conversation messages (one encrypted collection per persona) ------------
 export async function messages(pid) { return S.load('msgs:' + pid, []); }
+/** Dated messages are keyed by time+sender+text; undated ones (copied text, screenshots) by
+ *  sender+text+previous message, so re-importing the same chat adds nothing but two real "ok"s stay. */
+export function msgKeys(list) {
+  return list.map((m, i) => (m.undated ? hash(`u|${m.sender}|${m.text}|${list[i - 1]?.text || ''}`) : hash(`${m.ts || ''}|${m.sender}|${m.text}`)));
+}
+export async function countNew(pid, list) {
+  const seen = new Set((await messages(pid)).map((m) => m.h));
+  const keys = msgKeys(list);
+  return keys.filter((k, i) => !seen.has(k) && keys.indexOf(k) === i).length;
+}
 export async function addMessages(pid, list) {
   const arr = await messages(pid);
   const seen = new Set(arr.map((m) => m.h));
+  const keys = msgKeys(list);
   let added = 0;
-  for (const m of list) {
-    const hsh = hash(`${m.ts || ''}|${m.sender}|${m.text}`);
+  for (const [i, m] of list.entries()) {
+    const hsh = keys[i];
     if (seen.has(hsh)) continue;
     seen.add(hsh);
     arr.push({ id: uid('m_'), h: hsh, ...m }); added++;
@@ -106,11 +123,32 @@ export async function addMessages(pid, list) {
 export async function deleteMessage(pid, id) {
   const arr = await messages(pid); const i = arr.findIndex((m) => m.id === id);
   if (i >= 0) { arr.splice(i, 1); S.save('msgs:' + pid, arr); }
+  await pruneDerived(pid);
 }
 export async function deleteImport(pid, importId) {
   const arr = (await messages(pid)).filter((m) => m.importId !== importId);
   S.save('msgs:' + pid, arr);
   const p = persona(pid); if (p) { p.imports = (p.imports || []).filter((x) => x.id !== importId); persist('personas'); }
+  return pruneDerived(pid);
+}
+
+/** After a source is deleted, drop what was learned only from it. Hand-written notes and traits stay. */
+export async function pruneDerived(pid) {
+  const p = persona(pid); if (!p) return { traits: 0, memories: 0 };
+  const alive = new Set((await messages(pid)).map((m) => m.id));
+  const gone = (src, batch) => (src?.length ? !src.some((id) => alive.has(id)) : batch?.length ? !batch.some((id) => alive.has(id)) : false);
+  let t = 0, mm = 0;
+  for (const k of TRAITS) {
+    const tr = p.traits[k];
+    if (tr && !tr.manual && gone(tr.sourceMsgIds, tr.batchIds)) { p.traits[k] = null; t++; }
+    else if (tr?.evidenceRefs) { tr.evidenceRefs = tr.evidenceRefs.filter((x) => alive.has(x.id)); tr.evidence = tr.evidenceRefs.map((x) => x.q); }
+  }
+  const before = app.memories.length;
+  app.memories = app.memories.filter((m) => !(m.personaId === pid && m.auto && gone(m.sourceMsgIds, m.batchIds)));
+  mm = before - app.memories.length;
+  if (t || mm) { p.summary = ''; p.summaryStale = true; }
+  persist('personas'); persist('memories');
+  return { traits: t, memories: mm };
 }
 function hash(s) { let x = 2166136261; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } return (x >>> 0).toString(36); }
 
@@ -130,15 +168,17 @@ export function logGen(entry) {
   app.gens.unshift(g); if (app.gens.length > 2000) app.gens.length = 2000;
   persist('gens'); return g;
 }
-export function markGen(id, status, edited) {
+export function markGen(id, status, edited, reason) {
   const g = app.gens.find((x) => x.id === id); if (!g) return;
   g.status = status; if (edited != null) g.edited = edited; g.at = Date.now();
   persist('gens');
   if (status === 'saved' || status === 'edited') addTwinSample(edited || g.text, status, g.text);
-  if (status === 'rejected') addTwinSample(g.text, 'rejected');
+  if (status === 'rejected') addTwinSample(g.text, 'rejected', undefined, reason);
 }
-export function addTwinSample(text, kind, original) {
-  app.twin.samples.unshift({ text, kind, original: original && original !== text ? original : undefined, at: Date.now() });
+export function addTwinSample(text, kind, original, reason) {
+  const dup = app.twin.samples.find((s) => s.text === text && s.kind === kind);
+  if (dup) { if (reason) dup.reason = reason; persist('twin'); return; }
+  app.twin.samples.unshift({ text, kind, original: original && original !== text ? original : undefined, reason, at: Date.now() });
   if (app.twin.samples.length > 600) app.twin.samples.length = 600;
   persist('twin');
 }

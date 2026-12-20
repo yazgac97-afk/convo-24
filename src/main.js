@@ -6,7 +6,7 @@ import { app, loadAll, persist, activePersona, setActive, newPersona } from './s
 import { openCopilot, resetCopilot } from './views/copilot.js';
 import { App as CapApp } from '@capacitor/app';
 import { listenForShares, b64ToFile } from './native.js';
-import { respondState } from './views/respond.js';
+import { receiveShared } from './views/respond.js';
 
 import * as home from './views/home.js';
 import * as personas from './views/personas.js';
@@ -37,6 +37,8 @@ export const ui = {
   refresh() { render(); },
 };
 window.__ui = ui;
+// test hook, only on the local test server (never on device: Capacitor serves from https://localhost)
+if (location.hostname === '127.0.0.1') import('./state.js').then((m) => { window.__debug = { app: m.app, messages: m.messages, setActive: m.setActive }; });
 
 function applyTheme() {
   document.documentElement.dataset.theme = app.settings.theme;
@@ -155,7 +157,7 @@ function onShared({ text, images }) {
     return;
   }
   if (text) {
-    respondState.incoming = text.trim(); respondState.results = null; respondState.analysis = null;
+    receiveShared(text);
     toast(t('shared_text'));
     ui.go('respond');
   }

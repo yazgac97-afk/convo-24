@@ -109,6 +109,24 @@ const EN = {
   usage: 'Usage', usage_intro: 'Token counts as reported by the providers (estimated when a provider does not report them).', tok_in: 'tokens in', tok_out: 'tokens out', calls: 'calls', reset_usage: 'Reset usage', reset_usage_q: 'Reset usage statistics?',
   passphrase: 'Passphrase', unlock: 'Unlock', unlocking: 'Unlocking…', wrong_pass: 'Wrong passphrase', locked_info: 'Your data is locked.',
   err_nokey: 'Add an API key for {p} in Settings.', err_nomodel: 'Choose a model for "{task}" in Settings → Model routing.', err_auth: 'The provider rejected the key', err_rate: 'Rate limited by the provider — try again in a moment.', err_notfound: 'Model or endpoint not found', err_network: 'Network error — check the connection or the base URL.', err_aborted: 'Stopped',
+  // v1.2 — respond flow, evidence, transparency
+  who_sent_this: 'Who sent this?', no_persona_continue: 'Continue without a person', change: 'Change', optional: '(optional)',
+  intent_q: 'What do you want to say?', intent_ph: 'e.g. yes but keep it short — or leave empty', int_accept: 'Accept', int_clarify: 'Clarify', int_decline: 'Decline politely', int_continue: 'Keep it going',
+  reply_settings: 'Reply settings', replies_s: 'replies', ultra_short: 'Ultra Human', hide_why: 'Hide the “Why?” notes',
+  first_me: 'Me first', first_me_d: 'Write your own answer before you see the suggestions.', first_me_short: 'me first',
+  first_me_title: 'Your answer first', first_me_hint: '{n} suggestions are ready. Write yours, then compare.', first_me_ph: 'How would you answer?', first_me_compare: 'Compare', first_me_skip: 'Show suggestions',
+  retry: 'Retry', share: 'Share', save_edit: 'Save', more: 'More', more_actions: 'More actions', more_like3: 'Three like this', refresh_this: 'Regenerate this one',
+  why_q: 'Why?', other_lang_stale: 'The other language belongs to an older version — edit it too.', commit_warn: 'Contains details you did not give: {x}. Check before sending.',
+  already_sent: 'Already logged as sent.', undo: 'Undo', undone: 'Undone', noted: 'Noted — thanks.',
+  reject_why: 'Why? (optional)', rr_too_ai: 'Too artificial', rr_not_me: 'Doesn’t sound like me', rr_too_long: 'Too long', rr_misread: 'Misread the message',
+  ctx_used: 'Used in this reply', ctx_used_d: 'Untick anything you want left out of the next reply.', ctx_empty: 'Nothing from this person’s history is being used.', ctx_trait: 'Trait', ctx_memory: 'Memory', ctx_message: 'Message',
+  an_q_said: 'What did they say?', an_q_unclear: 'What is unclear?', an_q_next: 'How could you continue?', an_nothing_unclear: 'Nothing obviously ambiguous.',
+  summary_stale: 'Part of the source was deleted — the summary will be rebuilt at the next learn.', not_enough_data: 'Not enough data yet', what_changed_learn: 'What changed?',
+  diff_added: 'Added', diff_updated: 'Updated', diff_conflicts: 'Conflicts with your notes (not applied)', my_note: 'My note', no_evidence: 'no quoted evidence',
+  import_deleted: 'Import deleted. Removed {traits} traits and {memories} memories that depended only on it.',
+  new_vs_dup: '{n} new messages · {d} already imported (skipped)', group_chat_note: 'Group chat: only the sender you map to “them” becomes this person; others are kept apart.',
+  unsure_lines: '{n} lines could not be parsed reliably — check them in the preview.', swap_me_them: 'Swap me ↔ them',
+  ocr_send_title: 'Send screenshots to the provider?', ocr_send_q: '{n} image(s) will be sent to {p} to read the text. Continue?', send_images: 'Send images',
 };
 
 const TR = {
@@ -136,7 +154,7 @@ const TR = {
   catd_witty: 'hızlı, hafif, zorlamadan zeki', catd_intellectual: 'gerçek bir fikir, hafifçe', catd_british: 'yüzü gülmeyen hafife alma', catd_flirt: 'sıcak, ince, ima ederek', catd_confident: 'sakin, onay beklemeyen', catd_curious: 'devamını getiren bir soru ya da takılma', catd_irony: 'yumuşak, sevecen ironi', catd_direct: 'basit ve nazik', catd_unexpected: 'başkalarının kaçırdığını fark eder', catd_philosophical: 'hafif bir derinlik', catd_effortless: 'rahat birinin atacağı mesaj', catd_warm: 'abartısız samimiyet', catd_minimal: 'az kelime, çok rahatlık',
   len_short: 'Kısa', len_medium: 'Orta', len_long: 'Uzun', len_xl: 'XL',
   lang_auto: 'Mesaja uy', lang_tr: 'Türkçe', lang_en: 'English', lang_mixed: 'Karışık',
-  reject: 'Reddet', to_card: 'Kart', branch_it: 'Dallandır', saved: 'Kaydedildi', saved_edit: 'Düzenlemenle kaydedildi — ikizin bundan öğrenir',
+  reject: 'Reddet', to_card: 'Karta çevir', branch_it: 'Dallandır', saved: 'Kaydedildi', saved_edit: 'Düzenlemenle kaydedildi — ikizin bundan öğrenir',
   ag_memory: 'Hafıza', ag_context: 'Bağlam', ag_alternatives: 'Alternatifler', ag_wit: 'Espri', ag_social: 'Sosyal', ag_natural: 'Doğallık', ag_language: 'Dil', ag_editor: 'Editör',
   unc_low: 'düşük belirsizlik', unc_medium: 'orta belirsizlik', unc_high: 'yüksek belirsizlik',
   an_explicit: 'Açıkça söylenenler', an_interpretations: 'Olası yorumlar', an_alternatives: 'Alternatif yorumlar', an_themes: 'Temalar', an_humor: 'Doğal mizah fırsatları', an_shared: 'Ortak ilgi alanları', an_continuity: 'Süreklilik', an_unanswered: 'Cevapsız sorular', an_misunderstandings: 'Olası yanlış anlamalar', an_boundaries: 'Sınırlar', an_followups: 'Doğal devam konuları',
@@ -204,6 +222,24 @@ const TR = {
   usage: 'Kullanım', usage_intro: 'Sağlayıcıların bildirdiği token sayıları (bildirmeyen sağlayıcıda tahmini).', tok_in: 'giren token', tok_out: 'çıkan token', calls: 'çağrı', reset_usage: 'Kullanımı sıfırla', reset_usage_q: 'Kullanım istatistikleri sıfırlansın mı?',
   passphrase: 'Parola', unlock: 'Kilidi aç', unlocking: 'Açılıyor…', wrong_pass: 'Parola yanlış', locked_info: 'Verilerin kilitli.',
   err_nokey: 'Ayarlar\'dan {p} için API anahtarı ekle.', err_nomodel: 'Ayarlar → Model yönlendirme\'den "{task}" için model seç.', err_auth: 'Sağlayıcı anahtarı reddetti', err_rate: 'Sağlayıcı istek sınırına takıldı — birazdan tekrar dene.', err_notfound: 'Model ya da uç nokta bulunamadı', err_network: 'Ağ hatası — bağlantıyı ya da temel URL\'yi kontrol et.', err_aborted: 'Durduruldu',
+  // v1.2 — yanıt akışı, kanıt, şeffaflık
+  who_sent_this: 'Bu mesaj kimden?', no_persona_continue: 'Kişi seçmeden devam et', change: 'Değiştir', optional: '(isteğe bağlı)',
+  intent_q: 'Ne demek istiyorsun?', intent_ph: 'ör. evet ama kısa tut — ya da boş bırak', int_accept: 'Kabul et', int_clarify: 'Netleştir', int_decline: 'Nazikçe reddet', int_continue: 'Sohbeti sürdür',
+  reply_settings: 'Yanıt ayarları', replies_s: 'yanıt', ultra_short: 'Ultra İnsan', hide_why: '“Neden?” notlarını gizle',
+  first_me: 'Önce ben', first_me_d: 'Önerileri görmeden önce kendi cevabını yaz.', first_me_short: 'önce ben',
+  first_me_title: 'Önce senin cevabın', first_me_hint: '{n} öneri hazır. Önce kendininkini yaz, sonra karşılaştır.', first_me_ph: 'Sen nasıl cevap verirdin?', first_me_compare: 'Karşılaştır', first_me_skip: 'Önerileri göster',
+  retry: 'Tekrar dene', share: 'Paylaş', save_edit: 'Kaydet', more: 'Diğer', more_actions: 'Diğer işlemler', more_like3: 'Bunun gibi 3 tane', refresh_this: 'Sadece bunu yenile',
+  why_q: 'Neden?', other_lang_stale: 'Diğer dil eski sürüme ait — onu da düzenle.', commit_warn: 'Senin vermediğin ayrıntı içeriyor: {x}. Göndermeden kontrol et.',
+  already_sent: 'Zaten gönderildi olarak kaydedildi.', undo: 'Geri al', undone: 'Geri alındı', noted: 'Not edildi — teşekkürler.',
+  reject_why: 'Neden? (isteğe bağlı)', rr_too_ai: 'Fazla yapay', rr_not_me: 'Bana benzemiyor', rr_too_long: 'Fazla uzun', rr_misread: 'Yanlış anlamış',
+  ctx_used: 'Bu yanıtta kullanılanlar', ctx_used_d: 'Sonraki yanıtta kullanılmasını istemediklerinin işaretini kaldır.', ctx_empty: 'Bu kişinin geçmişinden bir şey kullanılmıyor.', ctx_trait: 'Özellik', ctx_memory: 'Anı', ctx_message: 'Mesaj',
+  an_q_said: 'Ne söyledi?', an_q_unclear: 'Neresi belirsiz?', an_q_next: 'Nasıl devam edebilirsin?', an_nothing_unclear: 'Belirgin bir belirsizlik yok.',
+  summary_stale: 'Kaynağın bir kısmı silindi — özet bir sonraki öğrenmede yeniden kurulacak.', not_enough_data: 'Henüz yeterli veri yok', what_changed_learn: 'Ne değişti?',
+  diff_added: 'Eklenen', diff_updated: 'Güncellenen', diff_conflicts: 'Senin notunla çelişen (uygulanmadı)', my_note: 'Benim notum', no_evidence: 'alıntılanmış kanıt yok',
+  import_deleted: 'İçe aktarma silindi. Yalnızca ona dayanan {traits} özellik ve {memories} anı kaldırıldı.',
+  new_vs_dup: '{n} yeni mesaj · {d} tanesi zaten içe aktarılmış (atlandı)', group_chat_note: 'Grup sohbeti: yalnızca “karşı taraf” olarak eşlediğin kişi bu kişiye eklenir; diğerleri ayrı tutulur.',
+  unsure_lines: '{n} satır güvenilir biçimde okunamadı — önizlemede kontrol et.', swap_me_them: 'Ben ↔ karşı taraf değiştir',
+  ocr_send_title: 'Ekran görüntüleri sağlayıcıya gönderilsin mi?', ocr_send_q: 'Metni okumak için {n} görsel {p} sağlayıcısına gönderilecek. Devam edilsin mi?', send_images: 'Görselleri gönder',
 };
 
 const D = { en: EN, tr: TR };

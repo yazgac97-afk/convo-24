@@ -1,7 +1,7 @@
 // Persistent personas: communication model (observed vs hypothesis), learning engine, memory, history.
 import { h, clear, toast, modal, confirmBox, promptBox, readFile, imageToJpeg, fmtDate, dayKey, spinner, seg } from '../util.js';
 import { t } from '../i18n.js';
-import { app, TRAITS, newPersona, persona, setActive, activePersona, deletePersona, setTrait, persist, messages, addMessages, deleteMessage, deleteImport, memoriesOf, addMemory, deleteMemory } from '../state.js';
+import { countNew, app, TRAITS, newPersona, persona, setActive, activePersona, deletePersona, setTrait, persist, messages, addMessages, deleteMessage, deleteImport, memoriesOf, addMemory, deleteMemory } from '../state.js';
 import { parseAny, senders, stampUndated, pdfText } from '../parse.js';
 import { learnPersona, ocrScreenshots } from '../ai/agents.js';
 import { errBox, badge } from './common.js';
@@ -43,23 +43,40 @@ function profileTab(body, p, ui) {
     h('p.small.muted', t('profile_intro')),
     h('div.legend', badge('observed'), ' ', t('observed_d'), '  ', badge('hypothesis'), ' ', t('hypothesis_d')),
     p.summary ? h('div.note', h('b', t('summary') + ': '), p.summary) : null,
+    p.summaryStale ? h('div.note.warn', t('summary_stale')) : null,
     n === 0 ? h('div.empty.small', h('p', t('profile_empty')), h('button.btn.pri', { onclick: () => { S.tab = 'learn'; ui.refresh(); } }, t('ptab_learn'))) : null,
-    h('div.traits', TRAITS.map((k) => traitRow(p, k))),
+    diffBox(p),
+    n ? h('div.traits', TRAITS.filter((k) => p.traits[k]).sort((a, b) => rankTrait(p.traits[b]) - rankTrait(p.traits[a])).map((k) => traitRow(p, k, ui))) : null,
+    TRAITS.some((k) => !p.traits[k]) ? h('details.unknown', h('summary', t('not_enough_data') + ` (${TRAITS.filter((k) => !p.traits[k]).length})`), h('div.traits', TRAITS.filter((k) => !p.traits[k]).map((k) => traitRow(p, k, ui)))) : null,
     h('div.row', h('button.btn', { onclick: () => ui.go('simulate') }, '◌ ' + t('simulate_with')), h('button.btn', { onclick: () => ui.go('respond') }, '↩ ' + t('nav_respond'))));
 }
 
-function traitRow(p, k) {
+const rankTrait = (tr) => (tr.manual ? 4 : 0) + (tr.kind === 'observed' ? 2 : 0) + ({ high: 2, medium: 1 }[tr.confidence] || 0);
+
+function diffBox(p) {
+  const d = p.lastDiff;
+  if (!d || Date.now() - d.at > 7 * 864e5 || !(d.added.length + d.updated.length + d.conflicts.length + d.memories.length)) return null;
+  return h('details.diff', h('summary', t('what_changed_learn')),
+    d.added.length ? h('div.small', h('b', '+ ' + t('diff_added') + ': '), d.added.map((x) => t('trait_' + x.k)).join(', ')) : null,
+    d.updated.length ? h('div.small', h('b', '↻ ' + t('diff_updated') + ': '), d.updated.map((x) => t('trait_' + x.k)).join(', ')) : null,
+    d.conflicts.length ? h('div.small.risk', h('b', '⚠ ' + t('diff_conflicts') + ': '), d.conflicts.map((x) => `${t('trait_' + x.k)} (“${x.from}” → “${x.v}”)`).join(' · ')) : null,
+    d.memories.length ? h('div.small', h('b', '+ ' + t('ptab_memory') + ': '), d.memories.join(' · ')) : null);
+}
+
+function traitRow(p, k, ui) {
   const tr = p.traits[k];
+  const src = tr ? (tr.manual ? h('span.badge.dim', t('my_note')) : badge(tr.kind)) : null;
+  const refs = tr?.evidenceRefs?.length ? tr.evidenceRefs : (tr?.evidence || []).map((q) => ({ q }));
   const row = h('div.trait' + (tr ? '' : '.empty'),
     h('div.tk', t('trait_' + k)),
-    h('div.tv', tr ? [badge(tr.kind), tr.confidence ? h('span.badge.dim', t('conf_' + tr.confidence)) : null, tr.manual ? h('span.badge.dim', t('manual')) : null, h('div', tr.value),
-      tr.evidence?.length ? h('div.evs', tr.evidence.map((e) => h('q.ev', e))) : null] : h('span.muted', '—')),
-    h('div.ta', h('button.ib', { title: t('edit'), onclick: () => editTrait(p, k, row) }, '✎'),
-      tr ? h('button.ib', { title: t('delete'), onclick: () => { p.traits[k] = null; persist('personas'); row.replaceWith(traitRow(p, k)); } }, '✕') : null));
+    h('div.tv', tr ? [src, tr.confidence && !tr.manual ? h('span.badge.dim', t('conf_' + tr.confidence)) : null, h('div', tr.value),
+      refs.length ? h('div.evs', refs.map((e) => h('q.ev' + (e.id ? '.link' : ''), { title: e.ts ? fmtDate(e.ts) : '', onclick: () => { if (e.id && ui) { S.tab = 'history'; S.focusMsg = e.id; ui.refresh(); } } }, e.q, e.ts ? h('small.muted', ' · ' + fmtDate(e.ts, false)) : null))) : (!tr.manual ? h('div.small.muted', t('no_evidence')) : null)] : h('span.muted', '—')),
+    h('div.ta', h('button.ib', { title: t('edit'), 'aria-label': t('edit'), onclick: () => editTrait(p, k, row, ui) }, '✎'),
+      tr ? h('button.ib', { title: t('delete'), 'aria-label': t('delete'), onclick: () => { p.traits[k] = null; persist('personas'); row.replaceWith(traitRow(p, k, ui)); } }, '✕') : null));
   return row;
 }
 
-async function editTrait(p, k, row) {
+async function editTrait(p, k, row, ui) {
   const tr = p.traits[k] || {};
   const val = h('textarea.inp', { rows: 3 }); val.value = tr.value || '';
   const kind = h('select.inp', ['observed', 'hypothesis'].map((x) => h('option', { value: x, selected: (tr.kind || 'observed') === x }, t(x))));
@@ -69,7 +86,7 @@ async function editTrait(p, k, row) {
   if (!val.value.trim()) p.traits[k] = null;
   else setTrait(p, k, { value: val.value.trim(), kind: kind.value, confidence: 'high', evidence: tr.evidence || [], manual: true });
   persist('personas');
-  row.replaceWith(traitRow(p, k));
+  row.replaceWith(traitRow(p, k, ui));
 }
 
 // ---------------- learning engine ----------------
@@ -122,14 +139,15 @@ function importsList(p, redraw) {
   if (!im.length) return null;
   return h('div.imports', h('div.lbl', t('imports')), im.slice().reverse().map((x) => h('div.imp',
     h('span', `${fmtDate(x.at)} · ${t('src_' + x.kind) !== 'src_' + x.kind ? t('src_' + x.kind) : x.kind} · ${x.n} ${t('msgs_s')}`, x.name ? h('small.muted', ' · ' + x.name) : null),
-    h('button.ib', { title: t('delete'), onclick: async () => { if (await confirmBox(t('delete_import'), t('delete_import_q'), true)) { await deleteImport(p.id, x.id); redraw(); } } }, '✕'))));
+    h('button.ib', { title: t('delete'), onclick: async () => { if (await confirmBox(t('delete_import'), t('delete_import_q'), true)) { const r = await deleteImport(p.id, x.id); toast(t('import_deleted', r)); redraw(); } } }, '✕'))));
 }
 
 async function runLearn(btn, p, stage, redraw) {
   btn.disabled = true;
-  clear(stage).append(spinner(t('learning_run')));
+  const ctrl = new AbortController();
+  clear(stage).append(spinner(t('learning_run')), h('button.btn.sm', { onclick: () => ctrl.abort() }, t('cancel')));
   try {
-    const r = await learnPersona(p, (i, n) => { stage.querySelector('.spin').lastChild.textContent = `${t('learning_run')} ${i}/${n}`; });
+    const r = await learnPersona(p, (i, n) => { const s = stage.querySelector('.spin'); if (s) s.lastChild.textContent = `${t('learning_run')} ${i}/${n}`; }, ctrl.signal);
     toast(r.batches ? t('learn_done', r) : t('learn_nothing'));
     window.__ui ? window.__ui.refresh() : redraw();
   } catch (e) { clear(stage).append(errBox(e)); btn.disabled = false; }
@@ -174,11 +192,20 @@ function preview(stage, p, text, name, redraw, unlabeled = 'continue', kind = 't
   const sample = h('div.chatprev');
   const drawSample = () => clear(sample).append(msgs.slice(-12).map((m) => h('div.bub.' + (map[m.sender] === 'me' ? 'me' : map[m.sender] === 'them' ? 'them' : 'oth'), h('small', m.sender), m.text)));
   drawSample();
+  const tbl = h('div');
+  const drawMap = () => clear(tbl).append(h('table.map', h('tr', h('th', t('sender')), h('th', '#'), h('th', t('is'))),
+    snd.slice(0, 12).map(([s, c]) => h('tr', h('td', s), h('td', c), h('td', h('select.inp.sm', { onchange: (e) => { map[s] = e.target.value; drawSample(); } },
+      ['me', 'them', 'other'].map((x) => h('option', { value: x, selected: map[s] === x }, t('who_' + x)))))))));
+  drawMap();
+  const newInfo = h('span.small');
+  countNew(p.id, stampUndated(msgs.map((m) => ({ ...m, sender: map[m.sender] || m.sender })), Date.now())).then((n) => { newInfo.textContent = t('new_vs_dup', { n, d: msgs.length - n }); });
+  const unsure = msgs.filter((m) => !m.ts && format === 'labeled' && !/^(me|ben|them)$/i.test(m.sender) && !map[m.sender]).length;
   stage.append(h('div.box',
-    h('div.lbl', t('preview')), h('p.small', `${t('format')}: ${t('fmt_' + format)} · ${msgs.length} ${t('msgs_s')} · ${range}`),
-    h('table.map', h('tr', h('th', t('sender')), h('th', '#'), h('th', t('is'))),
-      snd.slice(0, 12).map(([s, c]) => h('tr', h('td', s), h('td', c), h('td', h('select.inp.sm', { onchange: (e) => { map[s] = e.target.value; drawSample(); } },
-        ['me', 'them', 'other'].map((x) => h('option', { value: x, selected: map[s] === x }, t('who_' + x)))))))),
+    h('div.lbl', t('preview')), h('p.small', `${t('format')}: ${t('fmt_' + format)} · ${msgs.length} ${t('msgs_s')} · ${range} · `, newInfo),
+    snd.length > 2 ? h('p.small.risk', t('group_chat_note')) : null,
+    unsure ? h('p.small.risk', t('unsure_lines', { n: unsure })) : null,
+    tbl,
+    h('button.ib', { onclick: () => { for (const k of Object.keys(map)) map[k] = map[k] === 'me' ? 'them' : map[k] === 'them' ? 'me' : map[k]; drawMap(); drawSample(); } }, '⇄ ' + t('swap_me_them')),
     sample,
     h('div.row', h('button.btn', { onclick: () => clear(stage) }, t('cancel')),
       h('button.btn.pri', { onclick: async () => {
@@ -196,6 +223,11 @@ function preview(stage, p, text, name, redraw, unlabeled = 'continue', kind = 't
 }
 
 async function screenshots(stage, p, files, redraw) {
+  const prov = app.settings.routing.deep.provider;
+  if (prov !== 'local') {
+    const ok = await modal(t('ocr_send_title'), t('ocr_send_q', { n: files.length, p: prov }), [{ label: t('cancel'), value: false }, { label: t('send_images'), value: true, primary: true }]);
+    if (!ok) { clear(stage); return; }
+  }
   clear(stage).append(spinner(t('ocr_run', { n: files.length })));
   try {
     files.sort((a, b) => (a.lastModified - b.lastModified) || a.name.localeCompare(b.name));
@@ -248,19 +280,20 @@ async function historyTab(body, p) {
   const list = h('div.hist');
   const draw = () => {
     const needle = S.histQ.toLocaleLowerCase('tr');
-    const shown = needle ? all.filter((m) => m.text.toLocaleLowerCase('tr').includes(needle)) : all.slice(-400);
+    const shown = needle ? all.filter((m) => m.text.toLocaleLowerCase('tr').includes(needle)) : S.focusMsg ? all : all.slice(-400);
     clear(list);
     if (!shown.length) { list.append(h('p.muted.pad', t('history_empty'))); return; }
     let lastDay = null;
     for (const m of shown) {
       const dk = dayKey(m.ts);
       if (dk !== lastDay) { list.append(h('div.day', fmtDate(m.ts, false))); lastDay = dk; }
-      list.append(h('div.bub.' + (m.sender === 'me' ? 'me' : m.sender === 'them' ? 'them' : 'oth'),
+      list.append(h('div.bub.' + (m.sender === 'me' ? 'me' : m.sender === 'them' ? 'them' : 'oth') + (S.focusMsg === m.id ? '.hl' : ''), { 'data-id': m.id },
         h('small', (m.sender === 'me' ? t('me') : m.sender === 'them' ? p.name : m.sender) + ' · ' + fmtDate(m.ts).slice(11)),
         m.text,
         h('button.x', { title: t('delete'), onclick: async () => { await deleteMessage(p.id, m.id); const i = all.indexOf(m); if (i >= 0) all.splice(i, 1); draw(); } }, '✕')));
     }
-    list.scrollTop = list.scrollHeight;
+    const f = S.focusMsg && list.querySelector(`[data-id="${S.focusMsg}"]`);
+    if (f) { setTimeout(() => f.scrollIntoView({ block: 'center' }), 50); S.focusMsg = null; } else list.scrollTop = list.scrollHeight;
   };
   q.addEventListener('input', () => { S.histQ = q.value; draw(); });
   body.append(h('div.row', q, h('small.muted', `${all.length} ${t('msgs_s')}`)), list);

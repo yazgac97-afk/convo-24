@@ -5,13 +5,16 @@ import http from 'node:http';
 
 export const log = [];
 
+// distinct wording per reply, so near-duplicate merging keeps them all
+const EN_V = ['that depends on the coffee', 'only if the band takes requests', 'saturday sounds dangerously good', 'bold of you to assume I own shoes', 'I will bring my worst jazz opinions', 'fine, but the first round is mine', 'is this the place with the tiny tables', 'tell me the drummer is good', 'I can be persuaded with pastries', 'counter-offer: sunday brunch first', 'my calendar just cleared itself', 'deal, if we skip the encore', 'I hope you like terrible dancing', 'only if you promise no saxophone solos', 'you had me at weekend', 'name the time, I name the dessert', 'risky, I hum along', 'do I need to dress like 1959', 'sure, I am famously punctual-ish', 'yes, and I am choosing the table']
+const TR_V = ['kahveye bağlı', 'grup istek alıyorsa olur', 'cumartesi tehlikeli derecede iyi', 'ayakkabım olduğunu nereden çıkardın', 'en kötü caz görüşlerimi getiririm', 'tamam ama ilk tur benden', 'şu minik masalı yer mi', 'davulcu iyi de değil mi', 'tatlıyla ikna olabilirim', 'karşı teklif: önce pazar kahvaltısı', 'takvimim kendiliğinden boşaldı', 'anlaştık, bis yoksa', 'umarım kötü dansa hazırsın', 'saksafon solosu yoksa varım', 'hafta sonu dedin, tamam', 'saati sen söyle tatlıyı ben', 'riskli, eşlik ederim', '1959 gibi mi giyinmem lazım', 'olur, ünlü dakik sayılırım', 'evet, masayı ben seçerim']
 function payloadFor(system, user) {
   const s = system || '';
   const count = +(user.match(/Produce (\d+) (?:humorous )?replies/) || [])[1] || 4;
   const cats = ['witty', 'british', 'confident', 'curious', 'effortless', 'warm', 'irony', 'direct', 'unexpected', 'philosophical', 'minimal', 'flirt', 'intellectual'];
   const lens = ['short', 'medium', 'long', 'xl'];
   const bi = user.includes('BILINGUAL');
-  const resp = (n, tag) => ({ responses: Array.from({ length: n }, (_, i) => ({ category: cats[i % cats.length], length: lens[i % 2], text: bi ? `${tag} ${i + 1}: [PERSON_A], kahveye bağlı` : `${tag} ${i + 1}: [PERSON_A], that depends on the coffee`, ...(bi ? { text_alt: `${tag} ${i + 1}: depends on the coffee, [PERSON_A]` } : {}), approach: 'light tease', why: 'Keeps it playful and gives her an easy way in.', technique: 'callback + understatement' })) });
+  const resp = (n, tag) => ({ responses: Array.from({ length: n }, (_, i) => ({ category: cats[i % cats.length], length: lens[i % 2], text: bi ? `${tag} ${i + 1}: [PERSON_A], ${TR_V[i % TR_V.length]}` : `${tag} ${i + 1}: [PERSON_A], ${EN_V[i % EN_V.length]}`, ...(bi ? { text_alt: `${tag} ${i + 1}: ${EN_V[i % EN_V.length].replace(/^that /, '')}, [PERSON_A]` } : {}), approach: 'light tease', why: 'Keeps it playful and gives her an easy way in.', technique: 'callback + understatement' })) });
   if (s.includes('Context Agent')) return { situation: 'Casual weekend planning', incoming_tone: 'playful', invites: [{ text: 'a light suggestion', uncertainty: 'medium', evidence: 'haha' }], callbacks: ['coffee'], avoid: ['over-explaining'], register: 'casual', language: 'en' };
   if (s.includes('Alternative Response Agent')) return resp(count, 'ALT');
   if (s.includes('Wit Agent')) return resp(count, 'WIT');
@@ -53,6 +56,8 @@ function extract(provider, body) {
 
 const chunks = (s) => s.match(/[\s\S]{1,18}/g) || [''];
 
+/** Test control: artificial latency (ms) for the next responses. */
+export const ctl = { delay: 0 };
 export function start(port = 8787) {
   const srv = http.createServer(async (req, res) => {
     res.setHeader('access-control-allow-origin', '*');
@@ -69,6 +74,7 @@ export function start(port = 8787) {
       if (provider === 'gemini') return res.end(JSON.stringify({ models: [{ name: 'models/gemini-mock', supportedGenerationMethods: ['generateContent'] }] }));
       return res.end(JSON.stringify({ data: [{ id: provider === 'anthropic' ? 'claude-mock-1' : 'gpt-mock-1' }, { id: 'mock-2' }] }));
     }
+    if (ctl.delay) await new Promise((r) => setTimeout(r, ctl.delay));
     const body = JSON.parse(raw || '{}');
     if (provider === 'anthropic' && req.headers['x-api-key'] !== 'sk-ant-test') { res.writeHead(401, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ error: { type: 'authentication_error', message: 'invalid x-api-key' } })); }
     const { system, user } = extract(provider, body);

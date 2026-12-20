@@ -5,7 +5,7 @@ import http from 'node:http';
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import assert from 'node:assert/strict';
-import { start as startMock, log as mockLog } from './mock-ai.mjs';
+import { start as startMock, log as mockLog, ctl as mockCtl } from './mock-ai.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PW_PATH || '/home/claude/.npm-global/lib/node_modules/@playwright/mcp/node_modules/playwright');
@@ -189,7 +189,12 @@ await check('Learning engine: TXT file, PDF file, manual dialogue and observatio
 
 await check('Learning engine: screenshots read by vision OCR → review → import', async () => {
   const img = await page.screenshot({ clip: { x: 0, y: 0, width: 300, height: 200 } });
+  const before = mockLog.length;
   await page.locator('input[type=file][accept="image/*"]').setInputFiles([{ name: 's1.png', mimeType: 'image/png', buffer: img }, { name: 's2.png', mimeType: 'image/png', buffer: img }]);
+  // consent first: nothing leaves the device until the user agrees
+  await page.locator('.modal', { hasText: 'Send screenshots to the provider?' }).waitFor();
+  assert.equal(mockLog.length, before, 'no request before consent');
+  await page.locator('.modal button', { hasText: 'Send images' }).click();
   await page.locator('text=Check the transcription').waitFor({ timeout: 10000 });
   const req = JSON.parse(mockLog.filter((x) => x.path === '/v1/messages').pop().body);
   assert.equal(req.messages[0].content.filter((c) => c.type === 'image').length, 2);
@@ -224,18 +229,50 @@ await check('Learn from new material → traits with observed/hypothesis + memor
 
 await check('Manual trait edit is kept and labelled', async () => {
   await page.locator('.tabs .chip', { hasText: 'Profile' }).click();
+  await page.evaluate(() => document.querySelectorAll('details.unknown').forEach((d) => { d.open = true; }));
   await page.locator('.trait', { hasText: 'Directness' }).locator('button').first().click();
   await page.locator('.modal textarea').fill('Says what she means, kindly');
   await modalOk('Save');
-  assert.ok(await page.locator('.trait', { hasText: 'Says what she means' }).locator('.badge', { hasText: 'set by you' }).isVisible());
+  assert.ok(await page.locator('.trait', { hasText: 'Says what she means' }).locator('.badge', { hasText: 'My note' }).isVisible());
+});
+
+// On the cover screen the result replaces the form; "Change" brings the form back.
+async function openForm() {
+  if (await page.locator('.msgbar').isVisible().catch(() => false)) await page.locator('.msgbar button').click();
+  await page.locator('.form-panel textarea.inp.big').waitFor();
+}
+async function openSettings() {
+  if (!(await page.locator('.reply-settings').evaluate((d) => d.open))) await page.locator('.reply-settings > summary').click();
+}
+async function cardMenu(i, label) {
+  await page.locator('.rc').nth(i).locator('button.more').click();
+  await page.locator('.menu .menu-i', { hasText: label }).click();
+}
+
+await check('Respond: new users start with 3 replies; settings summary; number input', async () => {
+  await go('respond');
+  await page.locator('textarea.inp.big').fill('jazz this weekend? Saturday? Ayşe here btw');
+  assert.ok((await page.locator('.reply-settings .set-sum').textContent()).startsWith('3 replies'));
+  await btn('Generate').click();
+  await page.locator('.rc').first().waitFor({ timeout: 15000 });
+  assert.equal(await page.locator('.rc').count(), 3);
+  // cover screen: compact message bar + first reply visible without scrolling, primary actions on the card
+  assert.ok(await page.locator('.msgbar').isVisible());
+  const box = await page.locator('.rc').first().locator('button', { hasText: 'Copy' }).boundingBox();
+  assert.ok(box && box.y + box.height < 844, 'first reply copyable without scrolling');
+  for (const l of ['Copy', 'Edit', 'Share']) assert.ok(await page.locator('.rc').first().locator('button', { hasText: l }).isVisible());
+  await shot('08a-respond-cover-first');
+  await openForm();
+  await openSettings();
+  await page.locator('.reply-settings input.num').fill('6');
+  assert.equal(await page.locator('.reply-settings input[type=range]').inputValue(), '6');
 });
 
 for (const mode of ['FAST', 'ADV', 'DEEP']) {
   await check(`Respond: ${mode} mode generates distinct replies`, async () => {
     await page.locator('.mode button', { hasText: mode }).click();
-    await go('respond');
+    await go('respond'); await openForm();
     await page.locator('textarea.inp.big').fill('jazz this weekend? Saturday? Ayşe here btw');
-    await page.locator('.out-panel').waitFor();
     await btn('Generate').click();
     await page.locator('.rc').first().waitFor({ timeout: 15000 });
     assert.equal(await page.locator('.rc').count(), 6);
@@ -248,47 +285,108 @@ for (const mode of ['FAST', 'ADV', 'DEEP']) {
   });
 }
 
-await check('Bilingual replies (TR + EN) and explanations in the app language', async () => {
+await check('Intent chip is sent with the request; commitment guard is in the prompt', async () => {
+  await page.locator('.mode button', { hasText: 'FAST' }).click();
+  await go('respond'); await openForm();
+  await page.locator('.intents .chip', { hasText: 'Decline politely' }).click();
+  await btn('Generate').click();
+  await page.locator('.rc').first().waitFor({ timeout: 15000 });
+  const body = mockLog.filter((x) => x.path === '/v1/messages').pop().body;
+  assert.ok(body.includes('Decline politely'), 'intent sent');
+  assert.ok(/Do not add facts, times, places, prices or promises/.test(body), 'no-invention rule sent');
+  await openForm();
+  await page.locator('.intents .chip', { hasText: 'Decline politely' }).click(); // off again
+});
+
+await check('Bilingual replies (TR + EN) edited, copied and flagged separately', async () => {
   await page.locator('.mode button', { hasText: 'ADV' }).click();
-  await go('respond');
+  await go('respond'); await openForm();
+  await openSettings();
   await page.locator('label.fld', { hasText: 'Reply language' }).locator('select').selectOption('both');
   await btn('Generate').click();
-  await page.locator('.rc .rc-alt').first().waitFor({ timeout: 15000 });
-  assert.ok((await page.locator('.rc-text').first().textContent()).includes('kahveye'));
-  assert.ok((await page.locator('.rc-alt .alt-t').first().textContent()).includes('depends on the coffee, Ayşe'));
+  await page.locator('.rc .rc-line.alt').first().waitFor({ timeout: 15000 });
+  const c = page.locator('.rc').first();
+  assert.ok((await c.locator('.rc-line').first().locator('.rc-text').textContent()).includes('kahveye'));
+  assert.ok((await c.locator('.rc-line.alt .rc-text').textContent()).includes('depends on the coffee, Ayşe'));
   await shot('08b-bilingual');
+  // copy takes only that language's final text
+  await page.evaluate(() => { window.__copied = []; navigator.clipboard.writeText = async (x) => { window.__copied.push(x); }; });
+  await c.locator('.rc-line.alt button', { hasText: 'Copy' }).click();
+  // edit TR → EN is marked as belonging to an older version
+  await c.locator('.rc-line').first().locator('button', { hasText: 'Edit' }).click();
+  await c.locator('textarea').fill('cumartesi olur, kafeyi sen seç');
+  await c.locator('button', { hasText: 'Save' }).click();
+  assert.ok(await c.locator('.rc-line.alt .risk').isVisible(), 'EN flagged stale');
+  await c.locator('.rc-line').first().locator('button', { hasText: 'Copy' }).click();
+  const copied = await page.evaluate(() => window.__copied);
+  assert.ok(copied.length === 0 || (copied.at(-1) === 'cumartesi olur, kafeyi sen seç' && !copied.at(-1).includes('coffee')), 'TR copy only: ' + JSON.stringify(copied));
+  // "I sent this" twice → exactly one record, in the right language
+  await cardMenu(0, 'I sent this (TR)');
+  await page.locator('.toast', { hasText: 'conversation history' }).waitFor();
+  await cardMenu(0, 'I sent this (TR)');
+  await page.locator('.toast', { hasText: 'Already logged' }).waitFor();
+  const hist = await page.evaluate(async () => (await window.__debug.messages(window.__debug.app.settings.activePersona)).filter((m) => m.source === 'respond' && m.sender === 'me').map((m) => m.text));
+  assert.deepEqual(hist.filter((x) => x === 'cumartesi olur, kafeyi sen seç'), ['cumartesi olur, kafeyi sen seç']);
+  // undo removes it again
+  await page.locator('.toast .toast-act', { hasText: 'Undo' }).last().click();
+  await page.locator('.toast', { hasText: 'Undone' }).waitFor();
+  const after = await page.evaluate(async () => (await window.__debug.messages(window.__debug.app.settings.activePersona)).filter((m) => m.text === 'cumartesi olur, kafeyi sen seç').length);
+  assert.equal(after, 0);
   await page.locator('.mode.lang button', { hasText: 'TR' }).click(); await page.waitForTimeout(200);
+  await openForm();
   await page.locator('button.gen-btn').click();
   await page.locator('.rc').first().waitFor({ timeout: 15000 });
   const sys = JSON.parse(mockLog.filter((x) => x.path === '/v1/messages').pop().body);
   assert.ok(JSON.stringify(sys).includes('in natural Turkish'), 'explanations requested in Turkish');
   await page.locator('.mode.lang button', { hasText: 'EN' }).click(); await page.waitForTimeout(200);
+  await openForm();
+  await openSettings();
   await page.locator('label.fld', { hasText: 'Reply language' }).locator('select').selectOption('auto');
   await btn('Generate').click();
   await page.locator('.rc').first().waitFor({ timeout: 15000 });
 });
 
-await check('Reply card: I sent this → history, More like this → 3 variants', async () => {
-  await page.locator('.rc').first().locator('button', { hasText: 'I sent this' }).click();
+await check('Reply card: I sent this → history, Three like this → 3 variants, regenerate one', async () => {
+  await cardMenu(0, 'I sent this');
   await page.locator('.toast', { hasText: 'conversation history' }).waitFor();
   const n = await page.locator('.rc').count();
-  await page.locator('.rc').first().locator('button', { hasText: 'More like this' }).click();
+  await cardMenu(0, 'Three like this');
   await page.waitForFunction((k) => document.querySelectorAll('.rc').length === k + 3, n, { timeout: 15000 });
+  const second = await page.locator('.rc').nth(1).locator('.rc-text').first().textContent();
+  await cardMenu(2, 'Regenerate this one');
+  await page.waitForFunction(() => !document.querySelector('.rc.busy'), null, { timeout: 15000 });
+  assert.equal(await page.locator('.rc').count(), n + 3, 'card count unchanged');
+  assert.equal(await page.locator('.rc').nth(1).locator('.rc-text').first().textContent(), second, 'other cards untouched');
 });
 
-await check('Reply feedback: save, edit+save, reject, flashcard, branch', async () => {
+await check('Reply feedback: save, edit+save, reject with reason, flashcard', async () => {
   const cards = page.locator('.rc');
-  await cards.nth(0).locator('button', { hasText: 'Save' }).click();
-  await cards.nth(1).locator('button', { hasText: 'Edit' }).click();
+  await cardMenu(0, 'Save');
+  await cards.nth(1).locator('button', { hasText: 'Edit' }).first().click();
   await cards.nth(1).locator('textarea').fill('saturday works. you pick the café');
   await cards.nth(1).locator('button', { hasText: 'Save' }).click();
   await page.locator('.toast', { hasText: 'twin learns' }).waitFor();
-  await cards.nth(2).locator('button', { hasText: 'Reject' }).click();
+  await cardMenu(2, 'Reject');
   assert.ok(await cards.nth(2).evaluate((n) => n.classList.contains('rejected')));
-  await cards.nth(0).locator('button', { hasText: 'Flashcard' }).click();
+  await cards.nth(2).locator('.reasons .chip', { hasText: 'Too artificial' }).click();
+  const rej = await page.evaluate(() => window.__debug.app.twin.samples.find((s) => s.kind === 'rejected'));
+  assert.equal(rej.reason, 'too_ai');
+  await cardMenu(0, 'Flashcard');
   await page.locator('.modal select').selectOption('opener');
   await modalOk('Add');
   await page.locator('.toast', { hasText: 'Flashcard added' }).waitFor();
+});
+
+await check('Stale result guard: switching person mid-generation never shows the old reply', async () => {
+  await openForm();
+  mockCtl.delay = 1500;
+  await btn('Generate').click();
+  await page.evaluate(() => { window.__debug.setActive('none'); window.__ui.refresh(); });
+  await page.waitForTimeout(2500);
+  mockCtl.delay = 0;
+  assert.equal(await page.locator('.rc').count(), 0, 'no replies from the other person');
+  const pid = await page.evaluate(() => window.__debug.app.personas[0].id);
+  await page.evaluate((id) => { window.__debug.setActive(id); window.__ui.refresh(); }, pid);
 });
 
 await check('Deep analysis panel with uncertainty + evidence', async () => {
@@ -303,6 +401,7 @@ await check('Deep analysis panel with uncertainty + evidence', async () => {
 
 await check('Copilot: focus a reply, transform, flashcard, challenge → simulation', async () => {
   await page.locator('.tabs .chip', { hasText: 'Replies' }).click();
+  if (!(await page.locator('.rc').count())) { await openForm(); await btn('Generate').click(); await page.locator('.rc').nth(3).waitFor({ timeout: 15000 }); }
   await page.locator('.rc-text').nth(3).click();
   await page.locator('.fab').click();
   await page.locator('.copilot.open').waitFor();
@@ -352,7 +451,8 @@ await check('Simulation difficulty is chosen and sent to the model', async () =>
 
 await check('Branching simulator: 8 branch types, explore, respond, coaching', async () => {
   await go('respond');
-  await page.locator('.rc').nth(4).locator('button', { hasText: 'Branch' }).click();
+  await openForm(); await btn('Generate').click(); await page.locator('.rc').nth(4).waitFor({ timeout: 15000 });
+  await cardMenu(4, 'Branch');
   await page.waitForFunction(() => document.querySelectorAll('.kids .kid').length === 8, null, { timeout: 10000 });
   assert.ok(await page.locator('.tnode .btype', { hasText: 'Disinterest' }).count() === 1);
   await shot('12-branches');

@@ -1,7 +1,7 @@
 // Components shared across modules.
-import { h, copyText, toast, modal } from '../util.js';
+import { h, clear, copyText, toast, modal } from '../util.js';
 import { t } from '../i18n.js';
-import { app, markGen, persist, activePersona, addMessages } from '../state.js';
+import { app, markGen, persist, activePersona, persona, addMessages, messages, deleteMessage } from '../state.js';
 import { shareText } from '../native.js';
 import { explain } from '../ai/providers.js';
 import { newCard } from './train.js';
@@ -21,47 +21,116 @@ export function section(title, ...kids) { return h('section.panel', h('div.panel
 
 export const CAT_KEYS = ['witty', 'intellectual', 'british', 'flirt', 'confident', 'curious', 'irony', 'direct', 'unexpected', 'philosophical', 'effortless', 'warm', 'minimal'];
 
-/** One generated reply with feedback actions. gen = logged entry from state.logGen. */
+/** One generated reply. Text first; Copy / Edit / Share up front; everything else in one menu.
+ *  opts: { incoming, personaId, noBranch, onMore, onRefresh, lang } */
 export function responseCard(r, gen, ui, opts = {}) {
-  const textEl = h('div.rc-text', r.text);
-  const card = h('article.rc' + (gen?.status === 'saved' ? '.saved' : gen?.status === 'rejected' ? '.rejected' : ''),
-    { onclick: (e) => { if (!e.target.closest('button,textarea')) { document.querySelectorAll('.rc.focus').forEach((x) => x.classList.remove('focus')); card.classList.add('focus'); ui.setFocus({ kind: 'reply', text: currentText(), meta: r, gen }); } } },
-    h('div.rc-h',
-      h('span.tag', t('cat_' + r.category) !== 'cat_' + r.category ? t('cat_' + r.category) : r.category || '—'),
-      r.length ? h('span.tag.dim', t('len_' + r.length)) : null,
-      r.approach ? h('span.rc-ap', r.approach) : null),
-    textEl,
-    r.text_alt ? h('div.rc-alt', h('span.tag.dim', 'EN'), h('span.alt-t', r.text_alt), h('button.ib', { title: t('copy'), onclick: (e) => { e.stopPropagation(); copyText(r.text_alt); } }, '⧉')) : null,
-    (r.why || r.technique) ? h('div.rc-why', r.why ? h('span', r.why) : null, r.technique ? h('span.tech', '◇ ' + r.technique) : null) : null);
-  let editing = null;
-  const currentText = () => (editing ? editing.value : textEl.textContent);
-  const acts = h('div.rc-act',
-    h('button.ib.send', { title: t('send'), onclick: () => shareText(currentText()) }, '➤ ' + t('send')),
-    h('button.ib', { title: t('copy'), onclick: () => copyText(currentText()) }, '⧉ ' + t('copy')),
-    opts.incoming && activePersona() ? h('button.ib', { title: t('i_sent_d'), onclick: async () => {
-      const p = activePersona(); const txt = currentText(); const now = Date.now();
-      await addMessages(p.id, [{ ts: now - 1000, sender: 'them', text: opts.incoming.trim(), source: 'respond', seq: 0 }, { ts: now, sender: 'me', text: txt, source: 'respond', seq: 1 }]);
-      if (gen) markGen(gen.id, txt !== r.text ? 'edited' : 'saved', txt !== r.text ? txt : undefined);
-      card.classList.add('saved'); toast(t('i_sent_done'));
-    } }, '✓ ' + t('i_sent')) : null,
-    opts.onMore ? h('button.ib', { title: t('more_like'), onclick: () => opts.onMore(r, currentText(), card) }, '↻ ' + t('more_like')) : null,
-    h('button.ib', { title: t('save'), onclick: () => {
-      const txt = currentText();
-      if (editing) { textEl.textContent = txt; editing.replaceWith(textEl); editing = null; }
-      const edited = txt !== r.text;
-      if (gen) markGen(gen.id, edited ? 'edited' : 'saved', edited ? txt : undefined);
-      card.classList.add('saved'); card.classList.remove('rejected');
-      toast(edited ? t('saved_edit') : t('saved'));
-    } }, '★ ' + t('save')),
-    h('button.ib', { title: t('edit'), onclick: () => {
-      if (editing) return;
-      editing = h('textarea.inp.rc-edit', { rows: 3 }); editing.value = textEl.textContent;
-      textEl.replaceWith(editing); editing.focus();
-    } }, '✎ ' + t('edit')),
-    h('button.ib', { title: t('reject'), onclick: () => { if (gen) markGen(gen.id, 'rejected'); card.classList.add('rejected'); card.classList.remove('saved'); } }, '✕ ' + t('reject')),
-    h('button.ib', { title: t('to_card'), onclick: () => addToCards({ front: currentText(), technique: r.technique, why: r.why, scenario: opts.incoming || '', category: r.category }) }, '◎ ' + t('to_card')),
-    opts.noBranch ? null : h('button.ib', { title: t('branch_it'), onclick: () => { ui.scenario = { incoming: opts.incoming, reply: currentText() }; ui.go('branches', { from: 'reply' }); } }, '⑂ ' + t('branch_it')));
-  card.append(acts);
+  const st = { main: r.text, alt: r.text_alt, mainV: 0, altV: 0, sent: gen?.sentMsgIds || null };
+  const card = h('article.rc' + (gen?.status === 'saved' ? '.saved' : gen?.status === 'rejected' ? '.rejected' : ''), { tabindex: '0' });
+  const focusMe = () => { document.querySelectorAll('.rc.focus').forEach((x) => x.classList.remove('focus')); card.classList.add('focus'); ui.setFocus({ kind: 'reply', text: st.main, meta: r, gen }); };
+  card.addEventListener('click', (e) => { if (!e.target.closest('button,textarea,.menu')) focusMe(); });
+
+  const block = (which) => {
+    const isAlt = which === 'alt';
+    const wrap = h('div.rc-line' + (isAlt ? '.alt' : ''));
+    const draw = () => {
+      clear(wrap);
+      const stale = isAlt ? st.mainV > st.altV : st.altV > st.mainV && st.alt;
+      wrap.append(
+        isAlt ? h('span.tag.dim', 'EN') : (st.alt ? h('span.tag.dim', 'TR') : null),
+        h('div.rc-text', { lang: isAlt ? 'en' : undefined }, isAlt ? st.alt : st.main),
+        stale ? h('div.small.risk', '⚠ ' + t('other_lang_stale')) : null,
+        h('div.rc-act',
+          h('button.ib.pri-act', { 'aria-label': t('copy'), onclick: () => copyText(isAlt ? st.alt : st.main) }, '⧉ ' + t('copy')),
+          h('button.ib.pri-act', { 'aria-label': t('edit'), onclick: () => edit() }, '✎ ' + t('edit')),
+          h('button.ib.pri-act', { 'aria-label': t('share'), onclick: () => shareText(isAlt ? st.alt : st.main) }, '➤ ' + t('share')),
+          isAlt ? null : menuBtn()));
+    };
+    const edit = () => {
+      const ta = h('textarea.inp.rc-edit', { rows: 3 }); ta.value = isAlt ? st.alt : st.main;
+      const done = (save) => {
+        if (save && ta.value.trim() && ta.value !== (isAlt ? st.alt : st.main)) {
+          if (isAlt) { st.alt = ta.value.trim(); st.altV = Math.max(st.mainV, st.altV) + 1; } else { st.main = ta.value.trim(); st.mainV = Math.max(st.mainV, st.altV) + 1; }
+          if (gen && !isAlt) { markGen(gen.id, 'edited', st.main); card.classList.add('saved'); toast(t('saved_edit')); }
+          ui.setFocus({ kind: 'reply', text: st.main, meta: r, gen });
+          all();
+        } else draw();
+      };
+      ta.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); done(false); } if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) done(true); });
+      clear(wrap).append(ta, h('div.rc-act', h('button.btn.sm.pri', { onclick: () => done(true) }, t('save_edit')), h('button.btn.sm', { onclick: () => done(false) }, t('cancel'))));
+      ta.focus();
+    };
+    wrap._draw = draw; draw();
+    return wrap;
+  };
+
+  const markSent = async (lang) => {
+    const p = opts.personaId ? persona(opts.personaId) : activePersona();
+    if (!p) { toast(t('need_persona'), 'warn'); return; }
+    if (st.sent) { toast(t('already_sent'), 'info', 5000, { label: t('undo'), run: undoSent }); return; }
+    const txt = lang === 'alt' ? st.alt : st.main;
+    const now = Date.now();
+    const list = [{ ts: now, sender: 'me', text: txt, source: 'respond', seq: 1 }];
+    if (opts.incoming) list.unshift({ ts: now - 1000, sender: 'them', text: opts.incoming.trim(), source: 'respond', seq: 0 });
+    const before = new Set((await messages(p.id)).map((m) => m.id));
+    await addMessages(p.id, list);
+    const added = (await messages(p.id)).filter((m) => !before.has(m.id)).map((m) => m.id);
+    st.sent = added; st.sentPid = p.id;
+    if (gen) { gen.sentMsgIds = added; gen.sentPid = p.id; markGen(gen.id, txt !== r.text ? 'edited' : 'saved', txt !== r.text ? txt : undefined); }
+    card.classList.add('saved', 'sent');
+    toast(t('i_sent_done'), 'info', 6000, { label: t('undo'), run: undoSent });
+  };
+  const undoSent = async () => {
+    const pid = st.sentPid || gen?.sentPid; const ids = st.sent || [];
+    for (const id of ids) await deleteMessage(pid, id);
+    st.sent = null; if (gen) { gen.sentMsgIds = null; persist('gens'); }
+    card.classList.remove('sent'); toast(t('undone'));
+  };
+
+  const menuBtn = () => {
+    const btn = h('button.ib.more', { 'aria-haspopup': 'menu', 'aria-label': t('more_actions') }, '⋯ ' + t('more'));
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      document.querySelectorAll('.menu').forEach((m) => m.remove());
+      const item = (label, fn) => h('button.menu-i', { role: 'menuitem', onclick: () => { menu.remove(); fn(); } }, label);
+      const menu = h('div.menu', { role: 'menu' },
+        opts.sim ? null : item('✓ ' + t('i_sent') + (st.alt ? ' (TR)' : ''), () => markSent('main')),
+        !opts.sim && st.alt ? item('✓ ' + t('i_sent') + ' (EN)', () => markSent('alt')) : null,
+        opts.onMore ? item('↻ ' + t('more_like3'), () => opts.onMore(r, st.main, card)) : null,
+        opts.onRefresh ? item('⟳ ' + t('refresh_this'), () => opts.onRefresh(r, card)) : null,
+        item('★ ' + t('save'), () => { if (gen) markGen(gen.id, st.main !== r.text ? 'edited' : 'saved', st.main !== r.text ? st.main : undefined); card.classList.add('saved'); card.classList.remove('rejected'); toast(st.main !== r.text ? t('saved_edit') : t('saved')); }),
+        item('✕ ' + t('reject'), () => reject()),
+        item('◎ ' + t('to_card'), () => addToCards({ front: st.main, technique: r.technique, why: r.why, scenario: opts.incoming || '', category: r.category })),
+        opts.noBranch ? null : item('⑂ ' + t('branch_it'), () => { ui.scenario = { incoming: opts.incoming, reply: st.main }; ui.go('branches', { from: 'reply' }); }));
+      btn.after(menu);
+      const close = (ev) => { if (!menu.contains(ev.target)) { menu.remove(); document.removeEventListener('click', close, true); } };
+      setTimeout(() => document.addEventListener('click', close, true), 0);
+      menu.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { menu.remove(); btn.focus(); } });
+      menu.querySelector('button')?.focus();
+    };
+    return btn;
+  };
+  const reject = () => {
+    card.classList.add('rejected'); card.classList.remove('saved');
+    if (gen) markGen(gen.id, 'rejected');
+    const why = h('div.reasons', h('span.small.muted', t('reject_why')),
+      ['too_ai', 'not_me', 'too_long', 'misread'].map((k) => h('button.chip', { onclick: () => { if (gen) markGen(gen.id, 'rejected', undefined, k); why.remove(); toast(t('noted')); } }, t('rr_' + k))));
+    card.append(why);
+  };
+
+  const mainB = block('main');
+  const altB = r.text_alt ? block('alt') : null;
+  const all = () => { mainB._draw(); altB?._draw(); };
+  const hideWhy = app.settings.respondPrefs?.hideWhy;
+  const meta = h('div.rc-h',
+    h('span.tag', t('cat_' + r.category) !== 'cat_' + r.category ? t('cat_' + r.category) : (r.category || '—')),
+    r.intent ? h('span.rc-ap', r.intent) : null);
+  const why = (!hideWhy && (r.why || r.technique || r.risk)) ? h('details.rc-why', h('summary', t('why_q')),
+    r.technique ? h('div', h('b', t('technique') + ': '), r.technique) : null,
+    r.why ? h('div', r.why) : null,
+    r.risk ? h('div.risk', '⚠ ' + r.risk) : null) : null;
+  card.append(mainB, altB,
+    r.commit?.length ? h('div.commit', '⚠ ', t('commit_warn', { x: r.commit.join(', ') })) : null,
+    meta, why);
   return card;
 }
 

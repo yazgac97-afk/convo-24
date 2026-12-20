@@ -105,6 +105,7 @@ test('i18n: every key used in the code exists in EN and TR', () => {
     task_: ['quick', 'deep', 'persona', 'memo', 'quick_d', 'deep_d', 'persona_d', 'memo_d'], th_: ['dark', 'light', 'hybrid', 'oled'],
     trait_: ['style', 'vocabulary', 'interests', 'humor', 'rhythm', 'formality', 'expressiveness', 'playfulness', 'sarcasm', 'topics', 'culture', 'directness', 'boundaries', 'length', 'discussed', 'preferences'],
     unc_: ['low', 'medium', 'high'], unl_: ['continue', 'them', 'me', 'alternate'], who_: ['me', 'them', 'other'],
+    int_: ['accept', 'clarify', 'decline', 'continue'], rr_: ['too_ai', 'not_me', 'too_long', 'misread'], ctx_: ['trait', 'memory', 'message'],
     catd_: ['witty', 'intellectual', 'british', 'flirt', 'confident', 'curious', 'irony', 'direct', 'unexpected', 'philosophical', 'effortless', 'warm', 'minimal'],
   };
   for (const [p, ks] of Object.entries(fam)) for (const k of ks) keys.add(p + k);

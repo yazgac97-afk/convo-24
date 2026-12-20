@@ -4,7 +4,7 @@ import { chat, chatJSON } from './providers.js';
 import { SYS, CATEGORIES, LENGTHS, ULTRA_HUMAN, langRule, explainRule, personaBlock, twinBlock } from './prompts.js';
 const XL = () => '\n' + explainRule(app.settings.uiLang);
 import { app, messages, memoriesOf, TRAITS, persist, setTrait, addMemory } from '../state.js';
-import { retrieveMessages, retrieveMemories } from '../retrieval.js';
+import { retrieveMessages, retrieveMemories, similarity } from '../retrieval.js';
 import { Anonymizer } from '../parse.js';
 import { fmtDate, estTokens } from '../util.js';
 import { save as saveColl } from '../store.js';
@@ -23,21 +23,23 @@ export function fmtMsg(m, p) {
 }
 
 /** Persona context for a query, trimmed to a token budget (context compression). */
-export async function personaContext(p, query, budget, an) {
+export async function personaContext(p, query, budget, an, co = {}) {
   if (!p) return '(no persona selected — answer generically)';
+  const ex = co.exclude || new Set(); const col = co.collect;
+  const use = (kind, id, txt) => { if (col) col.push({ kind, id, text: txt }); };
   const parts = [];
   parts.push(`Name: ${p.name}${p.relation ? ` · relation: ${p.relation}` : ''} · usual language: ${p.language || 'tr'}`);
   if (p.notes) parts.push('User notes: ' + p.notes);
-  const tl = TRAITS.map((k) => p.traits[k] && `- ${k} [${p.traits[k].kind}${p.traits[k].confidence ? ', ' + p.traits[k].confidence : ''}]: ${p.traits[k].value}`).filter(Boolean);
+  const tl = TRAITS.filter((k) => p.traits[k] && !ex.has('trait:' + k)).map((k) => { use('trait', 'trait:' + k, `${k}: ${p.traits[k].value}`); return `- ${k} [${p.traits[k].kind}${p.traits[k].confidence ? ', ' + p.traits[k].confidence : ''}]: ${p.traits[k].value}`; });
   if (tl.length) parts.push('Communication model:\n' + tl.join('\n'));
   if (p.summary) parts.push('Running summary: ' + p.summary);
-  const mems = memoriesOf(p.id);
+  const mems = memoriesOf(p.id).filter((m) => !ex.has(m.id));
   const pinned = mems.filter((m) => m.kind === 'boundary');
   const rel = retrieveMemories(mems.filter((m) => m.kind !== 'boundary'), query, budget > 5000 ? 14 : 6);
-  const ml = [...pinned, ...rel].map((m) => `- (${m.origin}${m.kind ? ', ' + m.kind : ''}) ${m.text}`);
+  const ml = [...pinned, ...rel].map((m) => { use('memory', m.id, m.text); return `- (${m.origin}${m.kind ? ', ' + m.kind : ''}) ${m.text}`; });
   if (ml.length) parts.push('Relevant memories:\n' + ml.join('\n'));
   let text = parts.join('\n\n');
-  const msgs = await messages(p.id);
+  const msgs = (await messages(p.id)).filter((m) => !ex.has(m.id));
   if (msgs.length) {
     const left = budget - estTokens(text);
     const tailN = budget > 5000 ? 30 : 12;
@@ -49,6 +51,8 @@ export async function personaContext(p, query, budget, an) {
     // trim oldest lines first until it fits
     while (estTokens(hitText + tailText) > left && hitText) hitText = hitText.split('\n').slice(1).join('\n');
     while (estTokens(tailText) > left && tailText.includes('\n')) tailText = tailText.split('\n').slice(1).join('\n');
+    const kept = new Set([...hitText.split('\n'), ...tailText.split('\n')]);
+    for (const m of [...hits, ...tail]) if (kept.has(fmtMsg(m, p))) use('message', m.id, `${m.sender === 'me' ? 'me' : 'them'}: ${m.text}`);
     if (hitText) text += '\n\nRetrieved earlier messages:\n' + hitText;
     text += '\n\nMost recent messages:\n' + tailText;
   }
@@ -67,22 +71,26 @@ export function twinText() {
     if (pr.donts?.length) lines.push('Avoid: ' + pr.donts.join('; '));
   }
   if (tw.learned) lines.push(`Observed habits: ~${tw.learned.avgWords} words per message; ${tw.learned.emojiRate > 0.15 ? 'uses emojis' : 'rarely uses emojis'}; ${tw.learned.lowerRate > 0.5 ? 'often lowercase' : 'normal capitalisation'}; ${tw.learned.questionRate > 0.3 ? 'asks questions often' : 'asks few questions'}.`);
-  const saved = tw.samples.filter((s) => s.kind !== 'rejected').slice(0, 6).map((s) => '• ' + s.text);
-  if (saved.length) lines.push('Examples the user liked or wrote:\n' + saved.join('\n'));
-  const rej = tw.samples.filter((s) => s.kind === 'rejected').slice(0, 4).map((s) => '• ' + s.text);
-  if (rej.length) lines.push('Examples the user rejected (avoid this feel):\n' + rej.join('\n'));
+  const own = tw.samples.filter((s) => s.kind === 'written' || s.kind === 'edited').slice(0, 8).map((s) => '• ' + s.text);
+  if (own.length) lines.push('The user\'s own writing (strongest evidence of their voice):\n' + own.join('\n'));
+  const liked = tw.samples.filter((s) => s.kind === 'saved').slice(0, 3).map((s) => '• ' + s.text);
+  if (liked.length) lines.push('AI replies the user liked (taste only, not their voice):\n' + liked.join('\n'));
+  const rej = tw.samples.filter((s) => s.kind === 'rejected').slice(0, 4).map((s) => '• ' + s.text + (s.reason ? ` (reason: ${s.reason})` : ''));
+  if (rej.length) lines.push('Replies the user rejected (avoid this feel):\n' + rej.join('\n'));
   return lines.join('\n');
 }
 
-function requestSpec({ categories, count, lengths, lang, ultra, extra }) {
+function requestSpec({ categories, count, lengths, lang, ultra, extra, intent }) {
   const cats = categories.length ? categories : Object.keys(CATEGORIES);
-  return `Produce ${count} replies. Spread them across these categories (cycle if count exceeds them): ${cats.map((c) => `${c} (${CATEGORIES[c]})`).join('; ')}.
+  const it = intent ? `THE USER'S INTENT (follow it exactly, including its level of certainty): ${intent}` : 'The user gave no intent. Cover genuinely different plausible intents and name the assumed intent of each reply in "intent".';
+  return `${it}
+Produce ${count} replies. Spread them across these categories (cycle if count exceeds them): ${cats.map((c) => `${c} (${CATEGORIES[c]})`).join('; ')}.
 Lengths to use (spread across replies): ${lengths.map((l) => LENGTHS[l]).join('; ')}.
 ${langRule(lang)}
 ${ultra ? ULTRA_HUMAN : ''}
 ${extra ? 'Extra instruction from the user: ' + extra : ''}
 ${explainRule(app.settings.uiLang)}
-Every reply must be a different approach. No two replies may share an opening word.`;
+Every reply must be a different approach. No two replies may share an opening word. Do not add facts, times, places, prices or promises that the user did not give.`;
 }
 
 /**
@@ -96,8 +104,10 @@ export async function generateResponses(opts) {
   const an = anonymizerFor(p);
   const budget = BUDGET[mode];
   stage('memory', 'run');
-  const ctx = await personaContext(p, incoming + ' ' + (opts.thread || ''), budget, an);
+  const used = [];
+  const ctx = await personaContext(p, incoming + ' ' + (opts.thread || ''), budget, an, { exclude: opts.exclude, collect: used });
   stage('memory', 'done');
+  const srcText = [incoming, opts.thread, opts.intent, opts.extra].filter(Boolean).join('\n');
   const twin = twinText();
   const userMsg = `${opts.thread ? 'Thread so far (oldest first):\n' + A(an, opts.thread) + '\n\n' : ''}INCOMING MESSAGE from them:\n"""${A(an, incoming)}"""\n\n${requestSpec(opts)}`;
   const maxTok = Math.min(8000, 700 + opts.count * 260);
@@ -106,7 +116,7 @@ export async function generateResponses(opts) {
     stage('alternatives', 'run');
     const r = await J({ task: 'quick', system: SYS.alternatives + '\n\n' + personaBlock(ctx) + twinBlock(twin), messages: [{ role: 'user', content: userMsg }], maxTokens: maxTok, temperature: 0.9 });
     stage('alternatives', 'done'); stage('editor', 'skip');
-    return finish(r, an);
+    return { ...finish(r, an, srcText), used };
   }
   if (mode === 'ADVANCED') {
     stage('alternatives', 'run');
@@ -117,7 +127,7 @@ export async function generateResponses(opts) {
       messages: [{ role: 'user', content: userMsg }], maxTokens: maxTok, temperature: 0.9,
     });
     stage('alternatives', 'done');
-    return finish(r, an);
+    return { ...finish(r, an, srcText), used };
   }
   // DEEP
   stage('context', 'run');
@@ -148,14 +158,51 @@ export async function generateResponses(opts) {
     maxTokens: maxTok,
   });
   stage('editor', 'done');
-  const out = finish(final, an);
+  const out = finish(final, an, srcText);
   out.brief = an ? an.deanonDeep(brief) : brief;
+  out.used = used;
   return out;
 }
-function finish(r, an) {
-  const res = (r.responses || []).filter((x) => x && x.text);
-  const o = { responses: res, notes: r.notes || '' };
-  return an ? an.deanonDeep(o) : o;
+function finish(r, an, sources = '') {
+  const o0 = an ? an.deanonDeep(r) : r;
+  return { responses: validateReplies(o0.responses || [], sources), notes: typeof o0.notes === 'string' ? o0.notes : '' };
+}
+
+/** Code-side checks on model output: shape, near-duplicates, and added commitments. */
+export function validateReplies(list, sources = '') {
+  const out = [];
+  for (const x of Array.isArray(list) ? list : []) {
+    if (!x || typeof x.text !== 'string' || !x.text.trim()) continue;
+    const r = {
+      id: 'r_' + Math.random().toString(36).slice(2, 10),
+      category: String(x.category || ''), length: String(x.length || ''), intent: String(x.intent || ''),
+      text: x.text.trim(), text_alt: typeof x.text_alt === 'string' && x.text_alt.trim() ? x.text_alt.trim() : undefined,
+      approach: String(x.approach || ''), why: String(x.why || ''), technique: String(x.technique || ''), risk: String(x.risk || ''),
+    };
+    if (out.some((o) => similarity(o.text, r.text) > 0.72)) continue; // merge near-duplicates
+    const added = newCommitments(r.text, sources);
+    if (added.length) r.commit = added;
+    out.push(r);
+  }
+  return out;
+}
+
+const COMMIT_RX = [
+  /\b\d{1,2}[:.]\d{2}\b/g, /\bsaat\s*\d{1,2}\b/gi, /\b\d{1,2}\s?(?:am|pm)\b/gi,
+  /\b\d{1,2}\s+(?:ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık|january|february|march|april|may|june|july|august|september|october|november|december)\b/gi,
+  /\b\d{1,2}(?:st|nd|rd|th)?\s+of\s+[a-z]+\b/gi,
+  /(?:₺|\$|€|£)\s?\d[\d.,]*|\b\d[\d.,]*\s?(?:tl|try|lira|usd|eur|euro|dolar|dollars?|pounds?)\b/gi,
+];
+/** Times, dates and amounts in a reply that appear nowhere in what the user or the other person said. */
+export function newCommitments(text, sources) {
+  const src = (sources || '').toLocaleLowerCase('tr');
+  const found = new Set();
+  for (const rx of COMMIT_RX) for (const m of text.matchAll(rx)) {
+    const v = m[0].toLocaleLowerCase('tr');
+    const digits = v.replace(/\D/g, '');
+    if (!src.includes(v) && !(digits && src.includes(digits))) found.add(m[0]);
+  }
+  return [...found];
 }
 
 export async function analyze({ persona: p, text, depth = 'medium', lang, mode = 'ADVANCED' }) {
@@ -172,7 +219,7 @@ export async function analyze({ persona: p, text, depth = 'medium', lang, mode =
 }
 
 /** Persona learning over messages not yet learned (chunked). */
-export async function learnPersona(p, onProgress = () => {}) {
+export async function learnPersona(p, onProgress = () => {}, signal) {
   const msgs = await messages(p.id);
   const fresh = msgs.filter((m) => (m.learnedAt || 0) === 0);
   if (!fresh.length) return { traits: 0, memories: 0, batches: 0 };
@@ -181,6 +228,7 @@ export async function learnPersona(p, onProgress = () => {}) {
   for (const m of fresh) { cur.push(m); if (estTokens(cur.map((x) => x.text).join('\n')) > 6000) { batches.push(cur); cur = []; } }
   if (cur.length) batches.push(cur);
   let nT = 0, nM = 0;
+  const diff = { added: [], updated: [], conflicts: [], memories: [] };
   for (let b = 0; b < batches.length; b++) {
     onProgress(b + 1, batches.length);
     const existing = Object.fromEntries(TRAITS.filter((k) => p.traits[k]).map((k) => [k, { value: p.traits[k].value, kind: p.traits[k].kind }]));
@@ -188,23 +236,50 @@ export async function learnPersona(p, onProgress = () => {}) {
     const r = await chatJSON({
       task: 'persona', system: SYS.learn + XL(),
       messages: [{ role: 'user', content: A(an, `PERSONA: ${p.name}\nEXISTING MODEL: ${JSON.stringify(existing)}\nEXISTING SUMMARY: ${p.summary || '(none)'}\n\nNEW MATERIAL ("me" is the user, "them" is ${p.name}):\n${material}`) }],
-      maxTokens: 4000,
+      maxTokens: 4000, signal,
     });
     const o = an ? an.deanonDeep(r) : r;
+    // Every quote must exist in the real messages; unverifiable claims are downgraded.
+    const verify = (quotes) => {
+      const ok = [], ids = [];
+      for (const q of (Array.isArray(quotes) ? quotes : [quotes]).filter((x) => typeof x === 'string' && x.trim())) {
+        const needle = q.replace(/^["“”']|["“”']$/g, '').trim().toLocaleLowerCase('tr');
+        const hit = needle.length >= 2 && msgs.find((m) => m.text.toLocaleLowerCase('tr').includes(needle));
+        if (hit) { ok.push({ q: q.replace(/^["“”']|["“”']$/g, '').trim(), id: hit.id, ts: hit.ts }); ids.push(hit.id); }
+      }
+      return { ok, ids };
+    };
     for (const [k, v] of Object.entries(o.traits || {})) {
       if (!TRAITS.includes(k) || !v?.value) continue;
       if (p.traits[k]?.manual) continue; // never overwrite what the user set by hand
-      setTrait(p, k, { value: v.value, kind: v.kind === 'observed' ? 'observed' : 'hypothesis', confidence: v.confidence || 'low', evidence: (v.evidence || []).slice(0, 3) });
+      const ev = verify(v.evidence || []);
+      let kind = v.kind === 'observed' ? 'observed' : 'hypothesis';
+      let conf = ['low', 'medium', 'high'].includes(v.confidence) ? v.confidence : 'low';
+      if (!ev.ok.length) { kind = 'hypothesis'; conf = 'low'; }
+      if (ev.ok.length === 1 && conf === 'high') conf = 'medium';
+      const prev = p.traits[k];
+      const entry = { value: v.value, kind, confidence: conf, evidence: ev.ok.map((x) => x.q).slice(0, 3), evidenceRefs: ev.ok.slice(0, 3), sourceMsgIds: [...new Set(ev.ids)], batchIds: batches[b].map((m) => m.id) };
+      if (!prev) diff.added.push({ k, v: v.value });
+      else if (prev.value !== v.value) (prev.kind === 'observed' && kind === 'observed' ? diff.conflicts : diff.updated).push({ k, from: prev.value, v: v.value });
+      if (prev && prev.value === v.value && ev.ids.every((id) => (prev.sourceMsgIds || []).includes(id))) continue; // same evidence again: no extra confidence
+      setTrait(p, k, entry);
       nT++;
     }
-    for (const m of o.memories || []) if (addMemory(p.id, m.text, m.kind, m.origin === 'observed' ? 'observed' : 'hypothesis', m.evidence || '')) nM++;
+    for (const m of o.memories || []) {
+      if (!m?.text) continue;
+      const ev = verify(m.evidence || '');
+      const origin = m.origin === 'observed' && ev.ok.length ? 'observed' : 'hypothesis';
+      const mem = addMemory(p.id, m.text, m.kind || 'fact', origin, ev.ok[0]?.q || '');
+      if (mem) { mem.auto = true; mem.batchIds = batches[b].map((x) => x.id); mem.sourceMsgIds = [...new Set(ev.ids)]; mem.evidenceTs = ev.ok[0]?.ts || null; nM++; diff.memories.push(m.text); }
+    }
     if (o.summary) p.summary = o.summary;
     const now = Date.now(); for (const m of batches[b]) m.learnedAt = now;
   }
   p.lastLearnedAt = Date.now(); p.learnedCount = (p.learnedCount || 0) + fresh.length;
-  persist('personas');
+  p.lastDiff = { at: Date.now(), ...diff };
+  persist('personas'); persist('memories');
   saveColl('msgs:' + p.id);
-  return { traits: nT, memories: nM, batches: batches.length };
+  return { traits: nT, memories: nM, batches: batches.length, diff };
 }
 
 /** Simulation turn, streamed. sim = { turns:[{role:'me'|'them', text}], scenario, summary } */

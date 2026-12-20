@@ -116,7 +116,7 @@ function drawChat(box, p, sim, ui) {
       const thread = sim.turns.slice(-10, -1).map((x) => `${x.role}: ${x.text}`).join('\n');
       const r = await generateResponses({ persona: p, incoming: lastThem.text, thread, categories: ['witty', 'curious', 'effortless', 'confident'], count: 4, lengths: ['short', 'medium'], lang: 'auto', ultra: true, mode: app.settings.mode === 'DEEP' ? 'ADVANCED' : app.settings.mode });
       clear(sugg).append(h('div.sugg-h', t('suggestions'), h('button.ib', { onclick: () => clear(sugg) }, '✕')),
-        r.responses.map((x) => { const g = logGen({ personaId: p.id, incoming: lastThem.text, text: x.text, category: x.category, mode: 'sim' }); const c = responseCard(x, g, ui, { incoming: lastThem.text, noBranch: true }); c.append(h('button.btn.sm.pri', { onclick: () => { input.value = x.text; input.focus(); clear(sugg); } }, t('use'))); return c; }));
+        r.responses.map((x) => { const g = logGen({ personaId: p.id, incoming: lastThem.text, text: x.text, category: x.category, mode: 'sim' }); const c = responseCard(x, g, ui, { incoming: lastThem.text, noBranch: true, sim: true }); c.append(h('button.btn.sm.pri', { onclick: () => { input.value = x.text; input.focus(); clear(sugg); } }, t('use'))); return c; }));
     } catch (e) { clear(sugg).append(errBox(e)); }
   }
   const mic = voiceAvailable() ? h('button.ib.mic', { title: t('speak'), onclick: async () => { try { const s = await listen(p.language === 'en' ? 'en' : 'tr', t('speak')); if (s) { input.value = (input.value ? input.value + ' ' : '') + s; input.focus(); } } catch { toast(t('voice_unavailable'), 'warn'); } } }, '🎙') : null;
