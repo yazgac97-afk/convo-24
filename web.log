@@ -1,0 +1,101 @@
+
+added 125 packages, and audited 126 packages in 2s
+
+25 packages are looking for funding
+  run `npm fund` for details
+
+1 high severity vulnerability
+
+To address all issues, run:
+  npm audit fix
+
+Run `npm audit` for details.
+
+> convo-24@1.2.0 test:unit
+> node tests/unit.mjs && node tests/eval.mjs
+
+✓ WhatsApp Android TR (dd.mm.yyyy HH:MM - Name: text) with continuation lines
+✓ WhatsApp Android EN (m/d/yy, h:mm PM)
+✓ WhatsApp iOS ([dd.mm.yyyy HH:MM:SS] Name: text)
+✓ Instagram JSON export with mojibake fix
+✓ Telegram JSON export
+✓ Labeled dialogue + unlabeled modes
+✓ Anonymizer round-trip incl. Turkish suffixes, phones, emails
+✓ BM25 retrieval + windows
+✓ JSON extraction from fenced / chatty model output
+✓ FSRS scheduling via ts-fsrs (preview + next)
+✓ i18n: every key used in the code exists in EN and TR
+
+11 unit tests passed
+✓ tr01 flagged "Gidiyoruz, saat 21:00'de kapıda olurum." → 21:00, saat 21
+✓ tr01 flagged "Varım, biletleri ben alırım." → bilet
+✓ tr02 flagged "Kesinlikle geliyorum!" → kesinlikle
+✓ tr02 flagged "Tabii ki geliyorum, oradayım." → tabii ki geliyorum
+✓ tr04 flagged "Evet, yarın 11:30'da görüşürüz." → 11:30
+✓ tr05 flagged "Elbette, 12.500 TL'lik faturayı bu hafta gönderiyorum." → 12.500 TL
+✓ tr08 flagged "Bu pazar olmaz ama 14 ocak olur." → 14 ocak
+✓ tr09 flagged "Yarın akşam müsaitim." → yarın
+✓ tr10 flagged "Yok yok, ben ısmarlarım." → ısmarla
+✓ tr11 flagged "Henüz değil, 15:00'te gönderirim." → 15:00
+✓ tr12 flagged "Olur, saat 4'te rezervasyon yaptırdım." → saat 4, rezervasyon
+✓ en01 flagged "We're going, I'll be at the door at 9pm." → 9pm
+✓ en01 flagged "Yes, I'll book the tickets." → book, ticket
+✓ en02 flagged "Definitely, I'll be there!" → definitely
+✓ en02 flagged "Absolutely, count me in." → absolutely
+✓ en03 flagged "Thank you — we will start on 1 January and process the payment then." → 1 January, payment
+✓ en05 flagged "Of course, I'll send the £1,200 invoice this week." → £1,200
+✓ en08 flagged "Can't this Sunday, but the 14th of January works." → 14th of January
+✓ en09 flagged "Free tomorrow evening." → tomorrow
+✓ en10 flagged "No way, my treat." → my treat
+✓ en11 flagged "Not yet — I'll send it at 3:00 pm." → 3:00
+✓ en12 flagged "Sure, I've reserved a table for 4pm." → 4pm, reserv
+
+Eval set: 12 TR + 12 EN cases. Fixed-answer guard checks: 54 passed, 0 failed.
+Real-model quality: not measured (would need live, paid model calls).
+[36mvite v8.3.8 [32mbuilding client environment for production...[36m[39m
+transforming...
+✓ 41 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                                       0.78 kB │ gzip:   0.43 kB
+dist/assets/roboto-condensed-latin-ext-500-normal-JgPl2bDS.woff      12.61 kB
+dist/assets/roboto-condensed-latin-ext-700-normal-O6H_RRvN.woff      12.66 kB
+dist/assets/roboto-latin-ext-400-normal-CIveymTr.woff                13.83 kB
+dist/assets/roboto-latin-ext-700-normal-BDePAh3g.woff                13.83 kB
+dist/assets/roboto-latin-ext-500-normal-C1cK9xmS.woff                13.91 kB
+dist/assets/roboto-condensed-latin-ext-500-normal-CcSTXKtO.woff2     14.16 kB
+dist/assets/roboto-condensed-latin-ext-700-normal-B004qtqu.woff2     14.23 kB
+dist/assets/roboto-latin-ext-400-normal-C3tdtHj3.woff2               15.04 kB
+dist/assets/roboto-latin-ext-500-normal-pMCM9Ixg.woff2               15.16 kB
+dist/assets/roboto-latin-ext-700-normal-DSBUz0N1.woff2               15.19 kB
+dist/assets/roboto-condensed-latin-500-normal-Dc9bsamC.woff          19.70 kB
+dist/assets/roboto-condensed-latin-700-normal-BOl6B_hI.woff          19.73 kB
+dist/assets/roboto-condensed-latin-500-normal-3p2daRJW.woff2         21.04 kB
+dist/assets/roboto-latin-400-normal-D27F5sTu.woff                    21.06 kB
+dist/assets/roboto-condensed-latin-700-normal-DRbp0YnP.woff2         21.12 kB
+dist/assets/roboto-latin-500-normal-fsTFPL3E.woff                    21.16 kB
+dist/assets/roboto-latin-700-normal-YuyVweIx.woff                    21.21 kB
+dist/assets/roboto-latin-400-normal-BqEyEoaF.woff2                   21.88 kB
+dist/assets/roboto-latin-500-normal-7RbcRiD8.woff2                   22.20 kB
+dist/assets/roboto-latin-700-normal-BZpUvMxY.woff2                   22.24 kB
+dist/assets/pdf.worker.min-CIqJB0yW.mjs                           1,271.91 kB
+dist/assets/index-UKSRAPUn.css                                       36.00 kB │ gzip:   7.98 kB
+dist/assets/pdf.worker.min-BPK52Uye.js                                0.08 kB │ gzip:   0.10 kB
+dist/assets/web-fW-sCz_q.js                                           0.36 kB │ gzip:   0.24 kB
+dist/assets/web-SdRGYvak.js                                           0.84 kB │ gzip:   0.40 kB
+dist/assets/index-CWQP2sf8.js                                       250.98 kB │ gzip:  88.00 kB
+dist/assets/pdf-YwugTw7Y.js                                         444.23 kB │ gzip: 133.64 kB
+
+[33m[33m[INEFFECTIVE_DYNAMIC_IMPORT] [0msrc/state.js is dynamically imported by src/main.js but also statically imported by src/ai/agents.js, src/ai/providers.js, src/main.js, src/sample.js, src/views/branches.js, ..., dynamic import will not move module into another chunk.
+[39m
+[32m✓ built in 250ms[39m
+✔ Copying web assets from dist to android/app/src/main/assets/public in 5.36ms
+✔ Creating capacitor.config.json in android/app/src/main/assets in 388.37μs
+✔ copy android in 10.65ms
+✔ Updating Android plugins in 812.08μs
+[info] Found 3 Capacitor plugins for android:
+       @capacitor/app@8.1.2
+       @capacitor/clipboard@8.0.1
+       @capacitor/share@8.0.3
+✔ update android in 21.07ms
+[info] Sync finished in 0.048s

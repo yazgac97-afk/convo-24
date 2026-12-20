@@ -1,0 +1,1 @@
+run=6 sha=c20de118ebada14cfd2a4148f5612bb87da08a30 signed=0 java=success sdk=success web=success sign=success apk=success release=success

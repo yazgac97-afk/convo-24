@@ -1,0 +1,24 @@
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v3.2 scheme (APK Signature Scheme v3.2): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+V2 Signer: certificate DN: CN=Android Debug, O=Android, C=US
+V2 Signer: certificate SHA-256 digest: aab2f9a6505f3b661a24ef0ee5a4787a0d4c1778155eb7fbd270970c6362df1d
+V2 Signer: certificate SHA-1 digest: 5b3fffc396bb2f59f6c85ce8db6550b26d74d8dc
+V2 Signer: certificate MD5 digest: b42ad1ba44cf70dc1a2b48339d1d1c31
+V2 Signer: key algorithm: RSA
+V2 Signer: key size (bits): 2048
+V2 Signer: public key SHA-256 digest: 61aa20291ffa6af2fabf3fbe569b921bb15d198de6c679c96629e574e0eb7a81
+V2 Signer: public key SHA-1 digest: 2c139eac93092a7763448dce4690a03b367f0bce
+V2 Signer: public key MD5 digest: 19e6263d590ab0b61f02e01676491c86
+package: name='com.eray.convo24' versionCode='106' versionName='1.2.0' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+minSdkVersion:'24'
+targetSdkVersion:'36'
+uses-permission: name='android.permission.INTERNET'
+uses-permission: name='com.eray.convo24.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
+application-label:'Convo 24'
