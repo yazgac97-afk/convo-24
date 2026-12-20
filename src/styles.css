@@ -467,3 +467,12 @@ body.has-focus .cp-btn { border-color: var(--ac); box-shadow: 0 0 0 1px var(--ac
 .sample-banner span { flex: 1; min-width: 160px; }
 .draft-row { display: block; margin-bottom: 10px; }
 #app:has(> .sample-banner) { grid-template-rows: auto auto 1fr auto; }
+
+.diffline { font-size: 16px; line-height: 1.5; padding: 4px 0; } .diffline mark { background: color-mix(in srgb, var(--ac) 30%, transparent); color: var(--ink); padding: 0 2px; }
+
+.rc-meta { font-size: 12.5px; color: var(--mut2); margin-bottom: 2px; }
+.ib.more { border: 1px solid var(--line); padding: 0 12px; font-size: 14px; color: var(--ink); }
+@media (max-width: 759px) { .respond .out-replies > .panel-h, .respond .out-analysis > .panel-h { display: none; } }
+.ib.more { min-width: 48px; font-size: 20px; line-height: 1; justify-content: center; }
+.ib.pri-act { padding: 0 10px; }
+@media (max-width: 400px) { .ib.pri-act { padding: 0 8px; font-size: 13.5px; } .rc-act { gap: 3px; } }

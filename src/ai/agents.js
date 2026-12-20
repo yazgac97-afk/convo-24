@@ -108,6 +108,7 @@ export async function generateResponses(opts) {
   const ctx = await personaContext(p, incoming + ' ' + (opts.thread || ''), budget, an, { exclude: opts.exclude, collect: used });
   stage('memory', 'done');
   const srcText = [incoming, opts.thread, opts.intent, opts.extra].filter(Boolean).join('\n');
+  const mine = opts.intent || '';
   const twin = twinText();
   const userMsg = `${opts.thread ? 'Thread so far (oldest first):\n' + A(an, opts.thread) + '\n\n' : ''}INCOMING MESSAGE from them:\n"""${A(an, incoming)}"""\n\n${requestSpec(opts)}`;
   const maxTok = Math.min(8000, 700 + opts.count * 260);
@@ -116,7 +117,7 @@ export async function generateResponses(opts) {
     stage('alternatives', 'run');
     const r = await J({ task: 'quick', system: SYS.alternatives + '\n\n' + personaBlock(ctx) + twinBlock(twin), messages: [{ role: 'user', content: userMsg }], maxTokens: maxTok, temperature: 0.9 });
     stage('alternatives', 'done'); stage('editor', 'skip');
-    return { ...finish(r, an, srcText), used };
+    return { ...finish(r, an, srcText, mine), used };
   }
   if (mode === 'ADVANCED') {
     stage('alternatives', 'run');
@@ -127,7 +128,7 @@ export async function generateResponses(opts) {
       messages: [{ role: 'user', content: userMsg }], maxTokens: maxTok, temperature: 0.9,
     });
     stage('alternatives', 'done');
-    return { ...finish(r, an, srcText), used };
+    return { ...finish(r, an, srcText, mine), used };
   }
   // DEEP
   stage('context', 'run');
@@ -152,24 +153,32 @@ export async function generateResponses(opts) {
     J({ task: 'quick', system: SYS.language + XL() + '\n' + langRule(opts.lang), messages: [{ role: 'user', content: candText }], maxTokens: 2500 }).catch(() => ({ reviews: [] })).finally(() => stage('language', 'done')),
   ]);
   stage('editor', 'run');
-  const final = await J({
-    task: 'deep', system: SYS.editor + XL() + twinBlock(twin),
-    messages: [{ role: 'user', content: `${briefText}\n\n${candText}\n\nSOCIAL REVIEW: ${JSON.stringify(soc)}\n\nNATURALNESS REVIEW: ${JSON.stringify(nat)}\n\nLANGUAGE REVIEW: ${JSON.stringify(lng)}\n\n${requestSpec(opts)}` }],
-    maxTokens: maxTok,
-  });
-  stage('editor', 'done');
-  const out = finish(final, an, srcText);
+  let final, partial = false;
+  try {
+    final = await J({
+      task: 'deep', system: SYS.editor + XL() + twinBlock(twin),
+      messages: [{ role: 'user', content: `${briefText}\n\n${candText}\n\nSOCIAL REVIEW: ${JSON.stringify(soc)}\n\nNATURALNESS REVIEW: ${JSON.stringify(nat)}\n\nLANGUAGE REVIEW: ${JSON.stringify(lng)}\n\n${requestSpec(opts)}` }],
+      maxTokens: maxTok,
+    });
+    stage('editor', 'done');
+  } catch (e) {
+    // keep the work already done: if the editor fails, show the reviewed candidates instead of nothing
+    if (e?.code === 'aborted' || opts.signal?.aborted || !cands.length) throw e;
+    final = { responses: cands.slice(0, opts.count) }; partial = true; stage('editor', 'skip');
+  }
+  const out = finish(final, an, srcText, mine);
+  out.partial = partial;
   out.brief = an ? an.deanonDeep(brief) : brief;
   out.used = used;
   return out;
 }
-function finish(r, an, sources = '') {
+function finish(r, an, sources = '', mine = '') {
   const o0 = an ? an.deanonDeep(r) : r;
-  return { responses: validateReplies(o0.responses || [], sources), notes: typeof o0.notes === 'string' ? o0.notes : '' };
+  return { responses: validateReplies(o0.responses || [], sources, mine), notes: typeof o0.notes === 'string' ? o0.notes : '' };
 }
 
 /** Code-side checks on model output: shape, near-duplicates, and added commitments. */
-export function validateReplies(list, sources = '') {
+export function validateReplies(list, sources = '', mine = '') {
   const out = [];
   for (const x of Array.isArray(list) ? list : []) {
     if (!x || typeof x.text !== 'string' || !x.text.trim()) continue;
@@ -180,7 +189,7 @@ export function validateReplies(list, sources = '') {
       approach: String(x.approach || ''), why: String(x.why || ''), technique: String(x.technique || ''), risk: String(x.risk || ''),
     };
     if (out.some((o) => similarity(o.text, r.text) > 0.72)) continue; // merge near-duplicates
-    const added = newCommitments(r.text, sources);
+    const added = newCommitments(r.text, sources, mine);
     if (added.length) r.commit = added;
     out.push(r);
   }
@@ -188,20 +197,28 @@ export function validateReplies(list, sources = '') {
 }
 
 const COMMIT_RX = [
-  /\b\d{1,2}[:.]\d{2}\b/g, /\bsaat\s*\d{1,2}\b/gi, /\b\d{1,2}\s?(?:am|pm)\b/gi,
+  /\b\d{1,2}[:.]\d{2}\b/g, /\bsaat\s*\d{1,2}\b/gi, /(?<![:.\d])\b\d{1,2}\s?(?:am|pm)\b/gi,
   /\b\d{1,2}\s+(?:ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık|january|february|march|april|may|june|july|august|september|october|november|december)\b/gi,
   /\b\d{1,2}(?:st|nd|rd|th)?\s+of\s+[a-z]+\b/gi,
   /(?:₺|\$|€|£)\s?\d[\d.,]*|\b\d[\d.,]*\s?(?:tl|try|lira|usd|eur|euro|dolar|dollars?|pounds?)\b/gi,
 ];
-/** Times, dates and amounts in a reply that appear nowhere in what the user or the other person said. */
-export function newCommitments(text, sources) {
+// promise-like words: flagged only when nothing the user or the other person wrote contains the same stem
+const PROMISE = ['rezervasyon', 'ayırt', 'ödeme', 'öderim', 'ödeyeceğim', 'ısmarla', 'fatura', 'garanti', 'yarın', 'bu akşam', 'haftaya', 'bilet',
+  'book', 'reserv', 'i\'ll pay', 'i will pay', 'my treat', 'invoice', 'guarantee', 'tomorrow', 'tonight', 'next week', 'ticket', 'payment'];
+const UNSURE = /(emin değil|sanırım|belki|bakarız|bilmiyorum|not sure|maybe|might|perhaps|i think|unsure|not certain)/i;
+const FIRM = /(kesin(likle)?|geliyorum|oradayım|tabii ki geliyorum|definitely|i'?ll be there|i'?m coming|count me in|for sure|absolutely|i will come)/i;
+/** Times, dates, amounts and promises in a reply that appear nowhere in what was said — plus certainty that was raised. */
+export function newCommitments(text, sources, mine = '') {
   const src = (sources || '').toLocaleLowerCase('tr');
+  const low = text.toLocaleLowerCase('tr');
   const found = new Set();
   for (const rx of COMMIT_RX) for (const m of text.matchAll(rx)) {
     const v = m[0].toLocaleLowerCase('tr');
     const digits = v.replace(/\D/g, '');
     if (!src.includes(v) && !(digits && src.includes(digits))) found.add(m[0]);
   }
+  for (const w of PROMISE) if (low.includes(w) && !src.includes(w)) found.add(w);
+  if (UNSURE.test(mine) && !UNSURE.test(low)) { const m = low.match(FIRM); if (m) found.add(m[0]); }
   return [...found];
 }
 

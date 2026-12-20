@@ -135,6 +135,8 @@ const EN = {
   usage_est_note: 'Some calls are estimated: the provider did not report token counts. No prices are shown.', model: 'Model',
   welcome_sample: 'Try with a sample conversation', sample_mode: 'Sample mode', sample_mode_d: 'Synthetic person and chat — no AI calls are made.', sample_clear: 'Clear sample', sample_cleared: 'Sample removed',
   sample_note: 'Sample replies (fixed, offline). Connect a provider for real ones.', err_sample: 'The sample person works offline only. Connect a provider and pick a real person for live replies.',
+  partial_results: 'The final editing step failed — these are the reviewed drafts before it.',
+  minimal_edit: 'Minimal edit (changed words highlighted)', bolder_option: 'Bolder option',
 };
 
 const TR = {
@@ -256,6 +258,8 @@ const TR = {
   usage_est_note: 'Bazı çağrılar tahmini: sağlayıcı token sayısı bildirmedi. Fiyat gösterilmiyor.', model: 'Model',
   welcome_sample: 'Örnek konuşmayla dene', sample_mode: 'Örnek mod', sample_mode_d: 'Sentetik kişi ve sohbet — yapay zekâ çağrısı yapılmaz.', sample_clear: 'Örneği temizle', sample_cleared: 'Örnek kaldırıldı',
   sample_note: 'Örnek yanıtlar (sabit, çevrimdışı). Gerçek yanıtlar için sağlayıcı bağla.', err_sample: 'Örnek kişi yalnızca çevrimdışı çalışır. Canlı yanıtlar için sağlayıcı bağla ve gerçek bir kişi seç.',
+  partial_results: 'Son düzenleme adımı başarısız oldu — bunlar ondan önceki gözden geçirilmiş taslaklar.',
+  minimal_edit: 'Minimal düzeltme (değişen kelimeler işaretli)', bolder_option: 'Daha cesur seçenek',
 };
 
 const D = { en: EN, tr: TR };

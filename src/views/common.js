@@ -87,7 +87,7 @@ export function responseCard(r, gen, ui, opts = {}) {
   };
 
   const menuBtn = () => {
-    const btn = h('button.ib.more', { 'aria-haspopup': 'menu', 'aria-label': t('more_actions') }, '⋯ ' + t('more'));
+    const btn = h('button.ib.more', { 'aria-haspopup': 'menu', 'aria-label': t('more_actions'), title: t('more_actions') }, '⋯');
     btn.onclick = (e) => {
       e.stopPropagation();
       document.querySelectorAll('.menu').forEach((m) => m.remove());
@@ -121,16 +121,15 @@ export function responseCard(r, gen, ui, opts = {}) {
   const altB = r.text_alt ? block('alt') : null;
   const all = () => { mainB._draw(); altB?._draw(); };
   const hideWhy = app.settings.respondPrefs?.hideWhy;
-  const meta = h('div.rc-h',
-    h('span.tag', t('cat_' + r.category) !== 'cat_' + r.category ? t('cat_' + r.category) : (r.category || '—')),
-    r.intent ? h('span.rc-ap', r.intent) : null);
+  const catLabel = r.category && t('cat_' + r.category) !== 'cat_' + r.category ? t('cat_' + r.category) : (r.category || '');
+  const meta = h('div.rc-meta', [catLabel, r.intent].filter(Boolean).join(' · '));
   const why = (!hideWhy && (r.why || r.technique || r.risk)) ? h('details.rc-why', h('summary', t('why_q')),
     r.technique ? h('div', h('b', t('technique') + ': '), r.technique) : null,
     r.why ? h('div', r.why) : null,
     r.risk ? h('div.risk', '⚠ ' + r.risk) : null) : null;
-  card.append(mainB, altB,
+  card.append(meta, mainB, altB,
     r.commit?.length ? h('div.commit', '⚠ ', t('commit_warn', { x: r.commit.join(', ') })) : null,
-    meta, why);
+    why);
   return card;
 }
 

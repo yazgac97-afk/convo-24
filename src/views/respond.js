@@ -177,6 +177,7 @@ function drawReplies(box, ui) {
       h('div.rc-act', h('button.ib', { onclick: () => addToCards({ front: S.myAnswer, scenario: R.incoming, type: 'sentence' }) }, '◎ ' + t('to_card')))));
   }
   if (R.notes) box.append(h('div.note', R.notes));
+  if (R.partial) box.append(h('div.note.warn', t('partial_results')));
   const list = h('div.rc-list');
   for (const { r, gen } of R.items) list.append(card(r, gen, ui));
   box.append(list);
@@ -215,7 +216,7 @@ export async function runGen(ui) {
       : await generateResponses({ ...baseOpts(p), mode, onStage: (s, st) => pipe.set(s, st), signal: ctrl.signal });
     if (seq !== S.seq || (activePersona()?.id || null) !== pid) return; // stale: user moved on
     const items = res.responses.map((r) => ({ r, gen: logGen({ personaId: pid, incoming, text: r.text, category: r.category, length: r.length, mode }) }));
-    S.results = { items, notes: res.notes, brief: res.brief, used: res.used, pipe, mode, incoming, personaId: pid, firstMe: prefs().firstMe, revealed: false };
+    S.results = { items, notes: res.notes, brief: res.brief, used: res.used, partial: res.partial, pipe, mode, incoming, personaId: pid, firstMe: prefs().firstMe, revealed: false };
     if (!items.length) S.results.error = new Error('empty');
   } catch (e) {
     if (seq !== S.seq) return;

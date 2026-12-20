@@ -2,7 +2,7 @@
 import { h, clear, chips, toast, spinner, copyText, seg } from '../util.js';
 import { t } from '../i18n.js';
 import { app, persist, addTwinSample, messages } from '../state.js';
-import { twinProfile, twinRewrite } from '../ai/agents.js';
+import { twinProfile, twinRewrite, newCommitments } from '../ai/agents.js';
 import { tokens } from '../retrieval.js';
 import { errBox, langSel, addToCards } from './common.js';
 import { listen, voiceAvailable } from '../voice.js';
@@ -67,8 +67,13 @@ export async function render(main, ui) {
     if (S.result.loading) { out.append(spinner(t('thinking'))); return; }
     if (S.result.error) { out.append(errBox(S.result.error)); return; }
     const r = S.result.data;
-    out.append(h('div.lbl', t('better_version')), resultLine(r.text, ui),
-      (r.alternatives || []).length ? [h('div.lbl', t('also')), r.alternatives.map((a) => resultLine(a, ui))] : null,
+    // show which words changed, and warn if certainty or details were added to the draft
+    const before = new Set((S.result.draft || '').toLocaleLowerCase(app.settings.uiLang).split(/\s+/).map((w) => w.replace(/[.,!?;:…"“”'’]/g, '')));
+    const marked = h('div.diffline', (r.text || '').split(/(\s+)/).map((w) => (/^\s+$/.test(w) || before.has(w.toLocaleLowerCase(app.settings.uiLang).replace(/[.,!?;:…"“”'’]/g, '')) ? w : h('mark', w))));
+    const added = newCommitments(r.text || '', S.result.draft || '', S.result.draft || '');
+    out.append(h('div.lbl', t('minimal_edit')), marked, resultLine(r.text, ui),
+      added.length ? h('div.commit', '⚠ ', t('commit_warn', { x: added.join(', ') })) : null,
+      (r.alternatives || []).length ? [h('div.lbl', t('bolder_option')), r.alternatives.map((a) => resultLine(a, ui))] : null,
       (r.changes || []).length ? h('div.changes', h('div.lbl', t('what_changed')), h('ul.small', r.changes.map((c) => h('li', h('b', c.what), ' — ', c.why)))) : null);
   };
   right.append(h('div.panel-h', t('write_like_me')), h('div.panel-b',
@@ -80,7 +85,7 @@ export async function render(main, ui) {
         if (!S.draft.trim()) return;
         addTwinSample(S.draft.trim(), 'written');
         S.result = { loading: true }; drawOut();
-        try { S.result = { data: await twinRewrite(S.draft, S.lang) }; } catch (e) { S.result = { error: e }; }
+        try { S.result = { data: await twinRewrite(S.draft, S.lang), draft: S.draft }; } catch (e) { S.result = { error: e }; }
         drawOut();
       } }, '✦ ' + t('make_it_better'))),
     out));
